@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>ВВЭР-1200</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+    :root {
+      --bg-dark: #0b0f0e;
+      --bg-panel: #151c1a;
+      --bg-sub: #1d2623;
+      --border: #354440;
+      --text: #dce6e2;
+      --dim: #889993;
+      --green: #22ff88;
+      --amber: #ffb020;
+      --red: #ff3b30;
+      --blue: #38bdf8;
+      --gold: #facc15;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      font-family: 'Consolas', 'Courier New', monospace;
+      background: var(--bg-dark);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+    header {
+      background: linear-gradient(180deg, #222c29 0%, #141a18 100%);
+      border-bottom: 2px solid var(--border);
+      padding: 7px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { font-size: 0.95rem; letter-spacing: 0.5px; color: #f0f7f4; }
+    .money-badge {
+      background: #1a180b;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: bold;
+      font-size: 0.8rem;
+    }
+    .annunciators { display: flex; flex-wrap: wrap; gap: 4px; }
+    .lamp {
+      padding: 3px 6px;
+      font-size: 0.65rem;
+      font-weight: bold;
+      border: 1px solid #303b38;
+      background: #101514;
+      color: #465450;
+      border-radius: 3px;
+    }
+    .lamp.green { background: rgba(34,255,136,0.15); border-color: var(--green); color: var(--green); }
+    .lamp.amber { background: rgba(255,176,32,0.2); border-color: var(--amber); color: var(--amber); }
+    .lamp.red {
+      background: rgba(255,59,48,0.25);
+      border-color: var(--red);
+      color: var(--red);
+      animation: blink 0.6s infinite alternate;
+    }
+    @keyframes blink { from { opacity: 1; } to { opacity: 0.4; } }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    select, button.btn {
+      background: #26312e;
+      color: var(--text);
+      border: 1px solid #465752;
+      padding: 4px 8px;
+      font-family: inherit;
+      font-size: 0.74rem;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button.btn:hover, select:hover { background: #34433f; }
+    button.btn-on { border-color: var(--green); color: var(--green); background: rgba(34,255,136,0.12); }
+    button.btn-warn { border-color: var(--amber); color: var(--amber); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 310px 1fr 375px;
+      gap: 9px;
+      padding: 9px;
+      flex: 1;
+      max-width: 1920px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .p-head {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      color: #9cb0aa;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .m-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .m-card {
+      background: #0d1211;
+      border: 1px solid #283531;
+      border-radius: 4px;
+      padding: 5px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .m-title { font-size: 0.62rem; color: var(--dim); }
+    .m-val { font-size: 0.98rem; font-weight: bold; color: var(--green); }
+    .m-sub { font-size: 0.61rem; color: #6c807a; }
+
+    .skala-box { background: #06120d; border: 1px solid #293b35; border-radius: 4px; padding: 5px; }
+    canvas#skala-canvas { width: 100%; height: 95px; display: block; }
+    .log-box {
+      background: #090d0c;
+      border: 1px solid #283531;
+      border-radius: 4px;
+      padding: 5px;
+      height: 135px;
+      overflow-y: auto;
+      font-size: 0.66rem;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .log-item { border-bottom: 1px solid rgba(255,255,255,0.04); padding-bottom: 2px; line-height: 1.25; }
+    .log-t { color: #64748b; }
+    .log-info { color: #cbd5e1; }
+    .log-warn { color: var(--amber); }
+    .log-crit { color: var(--red); font-weight: bold; }
+
+    /* 3D Вьюпорт */
+    .viewport-wrap {
+      position: relative;
+      background: #070a09;
+      border: 2px solid #2f3e39;
+      border-radius: 8px;
+      width: 100%;
+      flex: 1;
+      min-height: 430px;
+      overflow: hidden;
+      cursor: grab;
+    }
+    .viewport-wrap:active { cursor: grabbing; }
+    .room-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+    .room-btn {
+      background: #1b2421;
+      border: 1px solid #384743;
+      color: #9cb0aa;
+      padding: 5px 4px;
+      font-family: inherit;
+      font-size: 0.68rem;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .room-btn.active {
+      background: #273833;
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+    .overlay-tip {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(12,18,16,0.9);
+      border: 1px solid #3f524c;
+      padding: 5px 8px;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .cam-bar {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      display: flex;
+      gap: 4px;
+      z-index: 4;
+    }
+    .cam-btn {
+      background: rgba(22,29,27,0.9);
+      border: 1px solid #485954;
+      color: var(--text);
+      padding: 4px 7px;
+      font-family: inherit;
+      font-size: 0.66rem;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      font-size: 0.64rem;
+      background: #101614;
+      padding: 5px 7px;
+      border-radius: 4px;
+      border: 1px solid #283531;
+    }
+    .leg-i { display: flex; align-items: center; gap: 3px; }
+    .sw { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+    /* Вкладки правого пульта */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 3px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+    }
+    .tab-btn {
+      background: #1b2421;
+      border: 1px solid #34423e;
+      color: #8fa39d;
+      padding: 5px 2px;
+      font-family: inherit;
+      font-size: 0.64rem;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: #2b3b36; border-color: var(--green); color: var(--green); }
+    .tab-pane { display: none; flex-direction: column; gap: 7px; }
+    .tab-pane.active { display: flex; }
+
+    .ctrl-box {
+      background: var(--bg-sub);
+      border: 1px solid #32403c;
+      border-radius: 4px;
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .rod-row { display: flex; flex-direction: column; gap: 3px; }
+    .rod-top { display: flex; justify-content: space-between; font-size: 0.69rem; }
+    .rod-bars {
+      position: relative;
+      height: 8px;
+      background: #0b100f;
+      border: 1px solid #2f3e39;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .bar-actual {
+      height: 100%;
+      background: var(--green);
+      width: 30%;
+      transition: width 0.12s linear;
+    }
+    .bar-target {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: var(--amber);
+      left: 30%;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--amber); cursor: pointer; height: 5px; }
+
+    .wear-bar-wrap {
+      height: 8px;
+      background: #0d1211;
+      border: 1px solid #354440;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .wear-fill { height: 100%; width: 0%; background: var(--green); transition: width 0.2s; }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+
+    .sw-btn {
+      background: #121816;
+      border: 1px solid #384743;
+      color: #7c8f89;
+      padding: 5px 4px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.66rem;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      text-align: center;
+    }
+    .sw-btn.on { background: rgba(34,255,136,0.12); border-color: var(--green); color: var(--green); }
+    .sw-btn.warn { background: rgba(255,176,32,0.15); border-color: var(--amber); color: var(--amber); }
+    .sw-btn.fault { background: rgba(255,59,48,0.2); border-color: var(--red); color: var(--red); }
+    .led { width: 6px; height: 6px; border-radius: 50%; background: #2d3835; }
+    .sw-btn.on .led { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .sw-btn.warn .led { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+    .sw-btn.fault .led { background: var(--red); box-shadow: 0 0 6px var(--red); }
+
+    /* Синхроноскоп сети 50 Гц */
+    .sync-box {
+      background: #0c1210;
+      border: 1px solid #32423d;
+      border-radius: 4px;
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    canvas#sync-canvas { width: 58px; height: 58px; display: block; }
+
+    .az5-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #1d1212;
+      border: 1px solid #632424;
+      padding: 7px 9px;
+      border-radius: 5px;
+      gap: 8px;
+      margin-top: auto;
+    }
+    .az5-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ff5e54, #b8140b);
+      border: 3px solid #facc15;
+      color: #fff;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 0.9rem;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #5e0804, 0 0 14px rgba(255,59,48,0.45);
+      flex-shrink: 0;
+    }
+    .az5-btn:active, .az5-btn.pressed { transform: translateY(3px); box-shadow: 0 1px 0 #5e0804; }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 99;
+      padding: 16px;
+    }
+    .modal-bg.show { display: flex; }
+    .modal-card {
+      background: #171f1d;
+      border: 2px solid var(--red);
+      border-radius: 8px;
+      max-width: 480px;
+      width: 100%;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (max-width: 1220px) { .layout { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 780px) { .layout { grid-template-columns: 1fr; } }
+
+    .room-bar{grid-template-columns:repeat(5,1fr)!important}
+    .in-cinema #modal-go{background:rgba(0,0,0,.3);align-items:flex-end;padding-bottom:12px}
+    .viewport-wrap.cinema{position:fixed!important;inset:0;z-index:80;border:0;border-radius:0;min-height:0}
+    .in-cinema .p-center{z-index:80}
+    .cinema .overlay-tip,.cinema .cam-bar,.cinema .toast{display:none!important}
+    #cine{display:none}
+    #cine.on,#cine.ruins{display:block}
+    #cine .bar{position:fixed;left:0;right:0;z-index:90;background:#000}
+    #cine .top{top:0;height:6vh}
+    #cine .bottom{bottom:0;min-height:13vh;display:flex;align-items:center;justify-content:center;gap:18px;padding:8px 14px;flex-wrap:wrap}
+    #cine.ruins .top{display:none}
+    #cine-text{font-size:clamp(.85rem,2.2vw,1.3rem);text-align:center}
+    #flash{position:fixed;inset:0;background:#fff4d8;opacity:0;pointer-events:none;z-index:95}
+    #flash.go{animation:flash 1.1s ease-out}
+    @keyframes flash{0%{opacity:.95}100%{opacity:0}}
+    @media (max-width:780px){.room-bar{grid-template-columns:1fr 1fr 1fr!important}}
+    .hint{font-size:.64rem;color:var(--dim);text-align:center}
+    .p-center{position:relative;min-width:0}
+    .viewport-wrap{min-height:520px}
+    .viewport-wrap canvas{display:block}
+    button:disabled{opacity:.4;cursor:default}
+    input[type=range]{height:18px}
+    #sync-canvas{width:58px;height:58px}
+    #advisor{display:flex;flex-direction:column;gap:4px;max-height:270px;overflow-y:auto;flex-shrink:0}
+    .ok-msg{color:var(--green);font-size:.72rem;padding:6px}
+    .adv{border:1px solid var(--amber);border-radius:4px;padding:6px 8px;font-size:.7rem;line-height:1.35;background:rgba(255,176,32,.08)}
+    .adv.crit{border-color:var(--red);background:rgba(255,59,48,.1)}
+    .adv-t{font-weight:bold;cursor:pointer}
+    .why{margin:5px 0;color:#b9c9c4}
+    ol{margin:3px 0 0 18px}
+    #help-body{font-size:.8rem;line-height:1.45;max-height:62vh;overflow-y:auto}
+    #help-body details{border-bottom:1px solid var(--border);padding:6px 0}
+    #help-body summary{cursor:pointer;font-weight:bold}
+    .log-item.clickable{cursor:pointer}
+    .log-q{color:var(--blue);white-space:nowrap}
+    .toast{position:absolute;top:40px;right:8px;width:250px;max-width:80%;display:none;z-index:6;cursor:pointer;background:rgba(30,24,10,.95);border:1px solid var(--amber);border-radius:6px;padding:9px;font-size:.72rem;line-height:1.35}
+    .toast.show{display:block}
+    .toast.crit{background:rgba(40,12,12,.95);border-color:var(--red)}
+    .tut{display:none;flex-direction:column;gap:6px;background:#0e1d24;border:2px solid var(--blue);border-radius:6px;padding:10px;font-size:.78rem;line-height:1.45;order:-1}
+    .tut.show{display:flex}
+    .tut.min #tut-text,.tut.min #tut-next{display:none}
+    .tut-head{display:flex;justify-content:space-between;align-items:center;color:var(--blue);font-size:.68rem}
+    .tut .btn{align-self:flex-start}
+    .hl{outline:3px solid var(--blue)!important;outline-offset:2px;border-radius:4px;animation:pulse 1s infinite alternate}
+    @keyframes pulse{to{outline-color:#fff}}
+    .layout{align-items:start}
+    .p-center{position:static}
+    @media (max-width:1220px){.layout{grid-template-columns:1fr 1fr}.p-center{grid-column:1/-1;order:-1;position:static}}
+    @media (max-width:780px){.layout{grid-template-columns:1fr}.tut.show{position:fixed;left:6px;right:6px;bottom:6px;z-index:50;max-height:40vh;overflow-y:auto;box-shadow:0 0 18px #000}body{padding-bottom:35vh}.p-right{order:0}.p-left{order:1}.viewport-wrap{min-height:340px}.room-bar{grid-template-columns:1fr 1fr}}
+  
+.tabs{grid-template-columns:repeat(4,1fr)}
+.room-bar{grid-template-columns:repeat(5,1fr)!important}
+.lbl-btn{position:absolute;bottom:8px;right:8px;z-index:4}
+.cinema .lbl-btn{display:none}
+.chart-key{font-size:.62rem;display:flex;gap:10px;justify-content:center;margin-top:3px}
+.ctrl-box .btn{padding:7px}
+.m-val{font-size:.9rem}
+@media (max-width:780px){.room-bar{grid-template-columns:1fr 1fr!important}}
+</style></head><body>
+<header>
+  <div class="brand"><h1>ВВЭР-1200 • блочный щит</h1><span style="font-size:.72rem;color:var(--dim)" id="clock-txt"></span><span class="money-badge" id="money-txt"></span></div>
+  <div class="annunciators"><div class="lamp" id="lm-norm">НОРМА</div><div class="lamp" id="lm-grid">СЕТЬ</div><div class="lamp" id="lm-leak">ТЕЧЬ</div><div class="lamp" id="lm-press">ДАВЛЕНИЕ</div><div class="lamp" id="lm-boil">КИПЕНИЕ</div><div class="lamp" id="lm-sg">УРОВЕНЬ ПГ</div><div class="lamp" id="lm-az">АЗ</div></div>
+  <div class="actions">
+    <select id="sel-scen"><option value="cold">0. Пуск с нуля (обучение)</option><option value="nominal" selected>1. Номинал (3200 МВт)</option><option value="load">2. Набор мощности с 50%</option><option value="loca">3. Авария с течью (сложно)</option></select>
+    <select id="sel-diff"><option value="easy">Уровень: обучение</option><option value="light">Уровень: лёгкий (×1,25)</option><option value="normal">Уровень: средний (×1,6)</option><option value="real">Уровень: сложный (×2,5)</option></select>
+    <button class="btn spd" data-v="0">⏸</button><button class="btn spd btn-on" data-v="1">1×</button><button class="btn spd" data-v="2">2×</button><button class="btn spd" data-v="5">5×</button>
+    <button class="btn" id="btn-tut" style="border-color:var(--blue);color:var(--blue)">🎓 Обучение</button>
+    <button class="btn" id="btn-shop" style="border-color:var(--gold);color:var(--gold)">🛠 Прокачка</button>
+    <button class="btn" id="btn-help">❔ Ошибки</button>
+    <button class="btn btn-warn" id="btn-fault">⚡ Вводная</button>
+    <button class="btn" id="btn-rst">Сброс</button>
+    <button class="btn" id="btn-sound">🔇 Звук: ВЫКЛ</button>
+  </div>
+</header>
+<div class="layout">
+  <section class="panel p-left">
+    <div class="p-head"><span>Подсказки: что происходит и что делать</span></div>
+    <div id="advisor"></div>
+    <div class="p-head"><span>Приборы</span></div>
+    <div class="m-grid" id="metrics"></div>
+    <div class="p-head"><span>Самописец</span></div>
+    <div class="skala-box"><canvas id="skala-canvas" width="290" height="95"></canvas><div class="chart-key"><span style="color:#22ff88">мощность</span><span style="color:#ffb020">темп. воды</span><span style="color:#38bdf8">давление</span></div></div>
+    <div class="p-head"><span>Журнал</span></div>
+    <div class="log-box" id="log-box"></div>
+  </section>
+  <section class="panel p-center">
+    <div class="p-head"><span>3D: энергоблок ВВЭР-1200</span><span>Тяни: вращать | Колесо/щипок: зум</span></div>
+    <div class="room-bar"><button class="room-btn active" data-room="all">1. Блок</button><button class="room-btn" data-room="core">2. Реактор</button><button class="room-btn" data-room="loops">3. Петли</button><button class="room-btn" data-room="turb">4. Машзал</button><button class="room-btn" data-room="out">5. Снаружи</button></div>
+    <div class="viewport-wrap" id="three-wrap"><div class="overlay-tip" id="tip-3d"></div><div id="toast" class="toast"></div></div>
+    <div id="tut" class="tut"><div class="tut-head"><span id="tut-step"></span><span><button class="cam-btn" id="tut-min">_</button> <button class="cam-btn" id="tut-close">✕</button></span></div><b id="tut-title"></b><div id="tut-text"></div><button class="btn btn-on" id="tut-next"></button></div>
+  </section>
+  <section class="panel p-right">
+    <div class="tabs" id="tabs"></div>
+    <div id="panes"></div>
+    <div class="az5-box"><div style="font-size:.65rem;color:#e6adad;line-height:1.3"><strong>АВАРИЙНАЯ ЗАЩИТА (АЗ)</strong><br>Все стержни падают в зону за несколько секунд.</div><button class="az5-btn" id="btn-spi">АЗ</button></div>
+  </section>
+</div>
+<div class="modal-bg" id="modal-help"><div class="modal-card" style="border-color:var(--blue);max-width:560px"><h2 id="help-title" style="color:var(--blue);font-size:1.02rem"></h2><div id="help-body"></div><button class="btn btn-on" id="help-close" style="padding:8px">Понятно</button></div></div>
+<div class="modal-bg" id="modal-go"><div class="modal-card"><h2 style="color:var(--red);font-size:1.05rem" id="go-title"></h2><p style="font-size:.82rem;line-height:1.4" id="go-desc"></p><div style="background:#0e1312;padding:7px;border-radius:4px;font-size:.74rem;color:#94a3b8" id="go-stat"></div><button class="btn btn-on" id="btn-restart" style="padding:8px;font-weight:bold">🔁 Начать заново</button><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button class="btn" id="go-replay">▶ Посмотреть ещё раз</button><button class="btn" id="go-menu">← В меню</button></div></div></div>
+<div id="cine"><div class="bar top"></div><div class="bar bottom"><div id="cine-text"></div><button class="btn" id="cine-skip">Пропустить ⏭</button></div></div><div id="flash"></div>
+<script>
+// =====================================================================
+// ФИЗИКА ВВЭР-1200 (упрощённая модель)
+// 3200 МВт тепл., 1200 МВт эл., 1-й контур 16,2 МПа, 4 петли, 2-й контур 7 МПа
+// =====================================================================
+const DIFF = {
+  easy:   { name: 'Обучение', kr: 0.045, dmg: 0.4, decay: 0.7 },
+  light:  { name: 'Лёгкая',   kr: 0.055, dmg: 0.7, decay: 0.85 },
+  normal: { name: 'Средняя',  kr: 0.065, dmg: 1.0, decay: 1.0 },
+  real:   { name: 'Сложная',  kr: 0.090, dmg: 1.6, decay: 1.15 }
+};
+const MODS = { sg: 1, eccs: 1, drives: 1 };
+const CHEATS = { noBoom: false };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const approach = (cur, tgt, step) => cur + clamp(tgt - cur, -step, step);
+const tsat = p => 100 * Math.pow(Math.max(0.1, p) * 9.87, 0.25); // температура кипения, p в МПа
+const EXCESS = 3.45; // запас реактивности: ноль на номинале (стержни 10%, бор 3 г/кг)
+
+let sim = null;
+let logHook = () => {}, soundHook = () => {}, failHook = () => {};
+const log = (t, type, code) => logHook(t, type || 'info', code);
+
+function newSim(scenario, diff) {
+  sim = {
+    scenario, diff, time: 0, money: 100000, incomeRate: 0, gameOver: false,
+    rodSet: 10, rod: 10, boronSet: 3, boron: 3, armOn: false, powerSet: 100,
+    p: 3200, decay: 208, pth: 3200, xe: 1, tavg: 314, thot: 329.5, tcold: 298.5, tfuel: 914, rho: 0, rate: 0,
+    p1: 16.2, pzr: 55, mass: 100, sg: 60, p2: 7, pumps: [true, true, true, true], faulted: [false, false, false, false],
+    autoPress: true, heaters: false, spray: false, feedOn: true, auxFeed: false, turbineOn: true, rpm: 3000,
+    autoLoad: true, loadSet: 100, autoAz: true, eccs: false, spot: false, diesel: false, sprinkler: false, recomb: true,
+    az: false, leak: 0, blackout: 0, feedFault: false, porv: false, h2: 0, contP: 100, damage: 0, rad: 12,
+    pElec: 1200, history: [], histT: 0, locaAt: -1, flow: 1, ga: 25
+  };
+  if (scenario === 'cold') Object.assign(sim, {
+    rodSet: 100, rod: 100, boronSet: 8, boron: 8, p: 30, decay: 2, xe: 0, tavg: 286, tfuel: 286, p1: 14.5, autoPress: false,
+    flow: 0.15, pumps: [false, false, false, false], turbineOn: false, rpm: 0, loadSet: 0, feedOn: false, pElec: 0
+  });
+  if (scenario === 'load') Object.assign(sim, { p: 1600, decay: 104, xe: 0.75, boronSet: 4.9, boron: 4.9, tavg: 300, tfuel: 600, pElec: 600, armOn: true, powerSet: 50 });
+  if (scenario === 'loca') sim.locaAt = 8;
+  sim.history = Array.from({ length: 120 }, () => ({ p: sim.p, t: sim.tavg, p1: sim.p1 }));
+  return sim;
+}
+
+const activePumps = () => sim.blackout > 0 ? 0 : sim.pumps.filter(Boolean).length;
+
+function trip(msg) {
+  if (sim.az || sim.gameOver) return;
+  sim.az = true;
+  sim.armOn = false;
+  soundHook('siren');
+  log(msg || 'Оператор нажал АЗ: все стержни падают в зону.', 'crit', 'az');
+}
+function canResetAZ() { return sim.az && sim.p < 300 && sim.rod > 99; }
+function resetAZ() {
+  if (!canResetAZ()) { log('АЗ взводится, когда мощность ниже 300 МВт и стержни внизу.', 'warn', 'az'); return; }
+  sim.az = false;
+  sim.rodSet = 100;
+  log('АЗ взведена. Можно начинать повторный пуск.');
+}
+
+function stepPhysics(dt) {
+  if (sim.gameOver) return;
+  const d = DIFF[sim.diff];
+  sim.time += dt;
+  if (sim.blackout > 0) { sim.blackout -= dt; if (sim.blackout <= 0) log('Электропитание восстановлено.'); }
+  if (sim.locaAt > 0 && sim.time >= sim.locaAt) { sim.locaAt = -1; sim.leak = 0.45; log('ТЕЧЬ ПЕРВОГО КОНТУРА!', 'crit', 'loca'); }
+  const power = sim.blackout <= 0 || sim.diesel; // есть ли питание у насосов безопасности
+
+  // --- Стержни и бор ---
+  if (sim.armOn && !sim.az) {
+    const want = clamp(Math.log(sim.powerSet * 32 / Math.max(3, sim.p)) * 0.1, -0.02, 0.015) / d.kr;
+    sim.rodSet = clamp(sim.rod + clamp((sim.rho - want) * 8, -2, 2) * dt, 0, 100);
+  }
+  if (sim.az) sim.rod = approach(sim.rod, 100, 40 * dt);
+  else sim.rod = approach(sim.rod, sim.rodSet, 1.5 * MODS.drives * dt);
+  sim.boron = approach(sim.boron, sim.boronSet, 0.03 * dt);
+  if (sim.eccs && power && sim.mass < 101) sim.boron = Math.min(12, sim.boron + 0.05 * dt);
+
+  // --- Реактивность и мощность ---
+  sim.rho = EXCESS - sim.rod * 0.045 - sim.boron - (sim.tavg - 314) * 0.05 - (sim.tfuel - 914) * 0.002 - (sim.xe - 1) * 0.6 - (sim.az ? 3 : 0);
+  sim.rate = clamp(sim.rho * d.kr, -0.15, 0.12);
+  sim.p = Math.max(3, sim.p * Math.exp(sim.rate * dt));
+  const decayT = Math.max(0.065 * sim.p, sim.scenario === 'cold' && sim.money <= 100000 ? 2 : 55) * d.decay;
+  sim.decay += (decayT - sim.decay) * Math.min(1, dt / (decayT > sim.decay ? 40 : 500));
+  sim.pth = sim.p * 0.935 + sim.decay;
+  sim.xe = Math.max(0, sim.xe + (sim.p / 3200 - sim.xe) * 0.004 * dt);
+
+  // --- Первый контур: теплосъём ---
+  const n = activePumps();
+  sim.flow = approach(sim.flow, Math.max(0.15, n / 4), 0.05 * dt); // выбег насосов и естественная циркуляция
+  const flow = sim.flow * clamp((sim.mass - 30) / 55, 0.2, 1);
+  const t2 = tsat(sim.p2);
+  const sgOk = clamp(sim.sg / 35, 0, 1);
+  const qsg = Math.max(0, 114 * MODS.sg * (sim.tavg - t2) * Math.pow(flow, 0.6) * sgOk);
+  const qSpot = sim.spot ? clamp((sim.tavg - 100) * 1.3, 0, 200) : 0;
+  const qEccs = sim.eccs && power && sim.p1 < 8 ? clamp((sim.tavg - 60) * 2 * MODS.eccs, 0, 400) : 0;
+  sim.tavg = clamp(sim.tavg + (sim.pth + n * 5 - qsg - qSpot - qEccs - 8) / 200 * dt, 60, 450);
+  const dT = sim.pth / 3200 * 15.5 / flow;
+  sim.thot = sim.tavg + dT;
+  sim.tcold = sim.tavg - Math.min(dT, 30);
+
+  // --- Давление, вода, компенсатор ---
+  if (sim.autoPress && power) sim.p1 = approach(sim.p1, 16.2, (sim.leak > 0.1 ? 0.01 : 0.06) * dt);
+  else {
+    if (sim.heaters && power) sim.p1 += 0.06 * dt;
+    if (sim.spray && power) sim.p1 -= 0.08 * dt;
+  }
+  sim.p1 += sim.porv ? -0.25 * dt : 0;
+  sim.p1 -= sim.leak * (sim.p1 / 16) * 0.35 * dt;
+  if (sim.thot > tsat(sim.p1)) sim.p1 += Math.min(0.4, (sim.thot - tsat(sim.p1)) * 0.012) * dt; // вскипание
+  else if (sim.pth > qsg + qSpot + 150) sim.p1 += (sim.pth - qsg - qSpot - 150) * 0.00012 * dt;
+  if (!sim.porv && sim.p1 > 18.1) { sim.porv = true; log('Открылся предохранительный клапан компенсатора давления.', 'warn', 'pressHigh'); }
+  if (sim.porv && sim.p1 < 17) sim.porv = false;
+  sim.p1 = clamp(sim.p1, 0.2, 22);
+
+  let dm = -sim.leak * clamp(sim.p1 / 8, 0.3, 1.3) - (sim.porv ? 0.15 : 0);
+  if (sim.eccs && power) dm += 0.55 * MODS.eccs * (sim.p1 < 12 ? 1 : 0.4);
+  if (sim.p1 < 11 && sim.mass < 80 && sim.ga > 0) { dm += 0.4; sim.ga -= 0.4 * dt; } // гидроёмкости срабатывают сами, но их мало
+  sim.mass = clamp(sim.mass + dm * dt, 0, 102);
+  sim.pzr = clamp(55 + (sim.tavg - 314) * 0.8 - (100 - sim.mass) * 2.2, 0, 100);
+
+  // --- Второй контур ---
+  const mainFeed = sim.feedOn && !sim.feedFault && sim.blackout <= 0;
+  const aux = sim.auxFeed && power;
+  const steamUse = qsg / 3200;
+  if (mainFeed) sim.sg = approach(sim.sg, 60, 1.6 * dt);
+  else sim.sg = clamp(sim.sg - (steamUse * 1.3 + 0.12) * dt + (aux ? 0.55 : 0) * dt, 0, 70);
+
+  const turbRun = sim.turbineOn && sim.p2 > 4 && sim.blackout <= 0;
+  sim.rpm = approach(sim.rpm, turbRun ? 3000 : 0, 180 * dt);
+  const ready = turbRun && sim.rpm > 2990;
+  let turb = 0;
+  if (ready) {
+    if (sim.autoLoad) sim.loadSet = clamp((qsg + (sim.p2 - 7) * 1500) / 32, 0, 102);
+    turb = sim.loadSet * 32;
+  }
+  const dump = clamp((sim.p2 - 7.05) * 4000, 0, 2000) + (sim.p2 > 8.2 ? 1500 : 0);
+  sim.p2 = clamp(sim.p2 + (qsg - turb - dump) * 0.00012 * dt, 0.5, 9);
+  sim.pElec = approach(sim.pElec, ready ? turb * 0.375 : 0, 60 * dt);
+
+  // --- Топливо, повреждения, гермооболочка ---
+  const uncovered = sim.mass < 55;
+  const boiling = sim.thot > tsat(sim.p1) + 6 && sim.pth > 250;
+  let tf = sim.tavg + sim.pth / 3200 * 600 / Math.sqrt(flow);
+  if (uncovered) tf = sim.tavg + sim.decay * 16 * (1 - sim.mass / 70) + sim.p * 0.8;
+  else if (boiling) tf += Math.min(45, sim.thot - tsat(sim.p1)) * 22;
+  sim.tfuel += (tf - sim.tfuel) * Math.min(1, (tf > 1100 ? 0.06 : 0.3) * dt);
+  if (sim.tfuel > 1200) {
+    sim.damage = Math.min(100, sim.damage + (sim.tfuel - 1100) / 1000 * 1.3 * d.dmg * dt);
+    sim.h2 += (sim.tfuel - 1100) / 1000 * 0.08 * dt;
+  }
+  sim.h2 = Math.max(0, sim.h2 - (sim.recomb ? 0.09 : 0.002) * dt);
+  const steamIn = (sim.leak + (sim.porv ? 0.1 : 0)) * sim.p1 * 1.0;
+  sim.contP = Math.max(100, sim.contP + (steamIn - (sim.sprinkler && power ? 7 : 0.6) * (sim.contP - 100) / 60) * dt);
+  if (sim.h2 > 8) {
+    sim.h2 = 0;
+    sim.contP += 320;
+    soundHook('boom');
+    log('Взрыв водорода внутри гермооболочки!', 'crit', 'h2');
+  }
+  sim.rad += (12 + sim.damage * 3 + sim.leak * 80 - sim.rad) * Math.min(1, 0.3 * dt);
+
+  // --- Защиты ---
+  if (sim.autoAz && !sim.az) {
+    if (sim.p > 3425) trip('Автоматика: мощность выше 107%, сработала АЗ.');
+    else if (sim.p > 300 && sim.rate > 0.07) trip('Автоматика: слишком быстрый рост мощности, АЗ.');
+    else if (sim.p > 300 && sim.p1 < 14.8 && sim.scenario !== 'cold') trip('Автоматика: падение давления первого контура, АЗ.');
+    else if (sim.p1 > 17.6) trip('Автоматика: высокое давление первого контура, АЗ.');
+    else if (sim.p > 1700 && n < 3) trip('Автоматика: мало работающих ГЦН, АЗ.');
+    else if (sim.p > 300 && sim.sg < 30) trip('Автоматика: низкий уровень в парогенераторах, АЗ.');
+    else if (sim.thot > 340 && sim.p > 300) trip('Автоматика: перегрев теплоносителя, АЗ.');
+  }
+
+  // --- Деньги ---
+  sim.incomeRate = Math.round(sim.pElec * 1.3 - (n * 25 + 20));
+  if (sim.scenario === 'cold' && !sim.pElec) sim.incomeRate = -30;
+  sim.money += sim.incomeRate * dt;
+
+  if (sim.contP > 520) fail('contain');
+  else if (sim.damage >= 100) fail('melt');
+
+  sim.histT += dt;
+  if (sim.histT >= 1) {
+    sim.histT = 0;
+    sim.history.push({ p: sim.p, t: sim.tavg, p1: sim.p1 });
+    if (sim.history.length > 120) sim.history.shift();
+  }
+}
+
+function fail(kind) {
+  if (sim.gameOver) return;
+  if (CHEATS.noBoom) {
+    Object.assign(sim, { damage: 0, leak: 0, h2: 0, contP: 100, mass: 100, sg: 60, tfuel: 500, tavg: 290, p1: 16 });
+    trip('Админ: авария отменена, сработала АЗ.');
+    return;
+  }
+  sim.gameOver = true;
+  soundHook('boom');
+  failHook(kind);
+}
+
+  const sfx = {
+    ctx: null,
+    on: false,
+    humOsc: null,
+    humGain: null,
+    servoOsc: null,
+    servoGain: null,
+    alarmTick: 0,
+
+    toggle() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AC();
+        this.initLoops();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.on = !this.on;
+      if (this.humGain) this.humGain.gain.setTargetAtTime(this.on ? 0.03 : 0, this.ctx.currentTime, 0.1);
+      if (!this.on && this.servoGain) this.servoGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+      return this.on;
+    },
+
+    initLoops() {
+      // Гул турбин и ГЦН
+      this.humOsc = this.ctx.createOscillator();
+      this.humOsc.type = 'sawtooth';
+      this.humOsc.frequency.value = 50;
+      const f1 = this.ctx.createBiquadFilter();
+      f1.type = 'lowpass';
+      f1.frequency.value = 130;
+      this.humGain = this.ctx.createGain();
+      this.humGain.gain.value = 0;
+      this.humOsc.connect(f1);
+      f1.connect(this.humGain);
+      this.humGain.connect(this.ctx.destination);
+      this.humOsc.start();
+
+      // Звук сервоприводов стержней СУЗ при их движении
+      this.servoOsc = this.ctx.createOscillator();
+      this.servoOsc.type = 'triangle';
+      this.servoOsc.frequency.value = 190;
+      this.servoGain = this.ctx.createGain();
+      this.servoGain.gain.value = 0;
+      this.servoOsc.connect(this.servoGain);
+      this.servoGain.connect(this.ctx.destination);
+      this.servoOsc.start();
+    },
+
+    updateLoops(pumps, mw, movingSpeed) {
+      if (!this.on || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      this.humOsc.frequency.setTargetAtTime(45 + pumps * 1.4 + (mw / 3200) * 7, now, 0.2);
+      this.humGain.gain.setTargetAtTime(0.015 + (pumps / 8) * 0.025, now, 0.2);
+
+      if (movingSpeed > 0.01) {
+        this.servoOsc.frequency.setTargetAtTime(160 + movingSpeed * 220, now, 0.06);
+        this.servoGain.gain.setTargetAtTime(0.04, now, 0.05);
+      } else {
+        this.servoGain.gain.setTargetAtTime(0, now, 0.06);
+      }
+    },
+
+    click() {
+      if (!this.on || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'square';
+      o.frequency.setValueAtTime(920, t);
+      o.frequency.exponentialRampToValueAtTime(180, t + 0.03);
+      g.gain.setValueAtTime(0.07, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(t); o.stop(t + 0.04);
+    },
+
+    breakerClunk() {
+      if (!this.on || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(140, t);
+      o.frequency.exponentialRampToValueAtTime(40, t + 0.14);
+      g.gain.setValueAtTime(0.22, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(t); o.stop(t + 0.16);
+    },
+
+    coin() {
+      if (!this.on || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(1100, t);
+      o.frequency.setValueAtTime(1550, t + 0.06);
+      g.gain.setValueAtTime(0.08, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(t); o.stop(t + 0.19);
+    },
+
+    geiger() {
+      if (!this.on || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(2400 + Math.random() * 800, t);
+      g.gain.setValueAtTime(0.03, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.012);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(t); o.stop(t + 0.015);
+    },
+
+    warn() {
+      if (!this.on || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(760, t);
+      g.gain.setValueAtTime(0.07, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(t); o.stop(t + 0.17);
+    },
+
+    siren() {
+      if (!this.on || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(520, t);
+      o.frequency.linearRampToValueAtTime(860, t + 0.18);
+      o.frequency.linearRampToValueAtTime(480, t + 0.36);
+      g.gain.setValueAtTime(0.11, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(t); o.stop(t + 0.4);
+    },
+
+    boom() {
+      if (!this.on || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      const len = this.ctx.sampleRate * 1.6;
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.4));
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(300, t);
+      f.frequency.exponentialRampToValueAtTime(45, t + 1.5);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.45, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 1.55);
+      src.connect(f); f.connect(g); g.connect(this.ctx.destination);
+      src.start(t);
+    }
+  };
+
+
+// =====================================================================
+// 3D-МОДЕЛЬ БЛОКА ВВЭР-1200
+// =====================================================================
+const view = (() => {
+  const tip = t => { document.getElementById('tip-3d').textContent = t; };
+  if (!window.THREE) return { init() { tip('3D недоступно (нет интернета или WebGL). Пульт работает и без него.'); }, setRoom() {}, cam: {} };
+
+  let scene, camera, renderer, wrap, coreMat, rodGroup, dome, water, trapLava, sun, cine = null, clock = 0, last = 0;
+  const flows = [], puffs = [], pumps = [], sgs = [], front = [], cracked = [];
+  let turbineRotor, puffMap;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const cam = { theta: 0.35, phi: 1.05, radius: 82, tTheta: 0.35, tPhi: 1.05, tRadius: 82, lookAt: V(0, 8, 0), tLookAt: V(0, 8, 0) };
+  const mat = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.45, metalness: 0.5 }, o));
+  function mesh(geo, m, x, y, z, p) { const o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); (p || scene).add(o); return o; }
+  const box = (w, h, d, m, x, y, z, p) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z, p);
+  const cyl = (r1, r2, h, m, x, y, z, p, open) => mesh(new THREE.CylinderGeometry(r1, r2, h, 36, 1, !!open), m, x, y, z, p);
+
+  // ---------- Помощники сцены ----------
+  const labels = [], live = {};
+  let labelsOn = true, room = 'all', flowCanvas;
+  const basic = (color, o) => new THREE.MeshBasicMaterial(Object.assign({ color }, o));
+  const glass = (color, opacity, o) => new THREE.MeshStandardMaterial(Object.assign({ color, transparent: true, opacity, depthWrite: false, roughness: 0.1, metalness: 0.2, side: THREE.DoubleSide }, o));
+  const torus = (R, r, m, x, y, z, p, axis) => { const o = mesh(new THREE.TorusGeometry(R, r, 10, 40), m, x, y, z, p); if (axis === 'y') o.rotation.x = Math.PI / 2; if (axis === 'x') o.rotation.y = Math.PI / 2; return o; };
+  const ball = (r, m, x, y, z, p) => mesh(new THREE.SphereGeometry(r, 28, 18), m, x, y, z, p);
+
+  function label(text, x, y, z) {
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    g.font = 'bold 30px Consolas, monospace';
+    c.width = Math.ceil(g.measureText(text).width) + 24; c.height = 46;
+    g.font = 'bold 30px Consolas, monospace';
+    g.fillStyle = 'rgba(8,14,16,0.82)'; g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = '#38bdf8'; g.lineWidth = 2; g.strokeRect(1, 1, c.width - 2, c.height - 2);
+    g.fillStyle = '#e8f4f8'; g.textBaseline = 'middle'; g.fillText(text, 12, 25);
+    const tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.LinearFilter;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false, toneMapped: false }));
+    s.scale.set(c.width * 0.00058, c.height * 0.00058, 1);
+    s.position.set(x, y, z);
+    s.renderOrder = 10;
+    scene.add(s);
+    labels.push(s);
+    return s;
+  }
+  // труба с бегущими по ней светлыми полосами: видно, куда и как быстро идёт поток
+  function pipe(points, r, col, flowColor, speed) {
+    const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.08);
+    const tex = new THREE.CanvasTexture(flowCanvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(Math.max(1, Math.round(curve.getLength() / 3.2)), 1);
+    const m = mat(col, { metalness: 0.6, roughness: 0.35, emissive: flowColor, emissiveMap: tex, emissiveIntensity: 0.9 });
+    mesh(new THREE.TubeGeometry(curve, 80, r, 14), m);
+    [0, 1].forEach(t => {
+      const f = torus(r * 1.15, r * 0.28, mat(0x59636e), 0, 0, 0);
+      f.position.copy(curve.getPointAt(t));
+      f.lookAt(f.position.clone().add(curve.getTangentAt(t)));
+    });
+    flows.push({ m, tex, speed });
+  }
+  function puff(x, y, z, col, size, vy, life) {
+    if (puffs.length > 260) return;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffMap, color: col, transparent: true, depthWrite: false }));
+    s.position.set(x, y, z);
+    s.scale.setScalar(size);
+    scene.add(s);
+    puffs.push({ s, life, max: life, vy, vx: (Math.random() - 0.5) * 2, vz: (Math.random() - 0.5) * 2 });
+  }
+  // отражения на металле: маленькая «студия», свёрнутая в карту окружения
+  function environment() {
+    const env = new THREE.Scene();
+    env.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), basic(0x26333f, { side: THREE.BackSide })));
+    [[0, 30, 0, 40, 1, 40, 0x9fb4c8], [30, 8, 20, 2, 18, 14, 0xffe4bd], [-30, 6, -10, 2, 12, 24, 0x6f9fd0], [0, -30, 0, 60, 1, 60, 0x141a18]].forEach(([x, y, z, w, h, d, c]) => {
+      const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), basic(c));
+      o.position.set(x, y, z);
+      env.add(o);
+    });
+    const gen = new THREE.PMREMGenerator(renderer);
+    scene.environment = gen.fromScene(env, 0.06).texture;
+    gen.dispose();
+  }
+
+  function build() {
+    flowCanvas = document.createElement('canvas');
+    flowCanvas.width = 64; flowCanvas.height = 8;
+    const fg = flowCanvas.getContext('2d'), grd = fg.createLinearGradient(0, 0, 64, 0);
+    grd.addColorStop(0, '#000'); grd.addColorStop(0.55, '#000'); grd.addColorStop(0.85, '#fff'); grd.addColorStop(1, '#000');
+    fg.fillStyle = grd; fg.fillRect(0, 0, 64, 8);
+
+    const concrete = mat(0xb7b1a4, { roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide });
+    const steel = mat(0x9aa7b5, { metalness: 0.85, roughness: 0.28 });
+    const dark = mat(0x333b45, { roughness: 0.6 });
+    const yellow = mat(0xfacc15, { roughness: 0.55, metalness: 0.2 });
+    const ground = mesh(new THREE.PlaneGeometry(500, 400), mat(0x25382a, { roughness: 1, metalness: 0 }), 0, -12.3, 0);
+    ground.rotation.x = -Math.PI / 2;
+    box(240, 0.1, 7, mat(0x20262b, { roughness: 1, metalness: 0 }), 0, -12.2, 34);
+    box(96, 0.3, 56, mat(0x3a4247, { roughness: 1, metalness: 0 }), 34, -12.15, 0);
+
+    // --- Гермооболочка: задняя половина всегда, передняя только снаружи и при аварии ---
+    const half = (start, list) => {
+      const c = mesh(new THREE.CylinderGeometry(24, 24, 30, 64, 1, true, start, Math.PI), concrete.clone(), 0, 3, 0);
+      // у сферы угол отсчитывается иначе, чем у цилиндра: сдвиг на 90°
+      const d = mesh(new THREE.SphereGeometry(24, 64, 20, start + Math.PI / 2, Math.PI, 0, Math.PI / 2), concrete.clone(), 0, 18, 0);
+      if (list) list.push(c, d);
+      return d;
+    };
+    half(Math.PI / 2);
+    dome = half(-Math.PI / 2, front);
+    front.forEach(o => { o.visible = false; });
+    // стальная облицовка изнутри: рёбра жёсткости
+    const rib = mat(0x6d7a86, { roughness: 0.5 });
+    [-6, 3, 12, 18].forEach(y => { const t = mesh(new THREE.TorusGeometry(23.6, 0.22, 8, 64, Math.PI), rib, 0, y, 0); t.rotation.x = -Math.PI / 2; });
+    for (let i = 0; i <= 8; i++) { const a = Math.PI + i / 8 * Math.PI; box(0.4, 30, 0.4, rib, Math.cos(a) * 23.6, 3, Math.sin(a) * 23.6); }
+    // полярный кран
+    const rail = mesh(new THREE.TorusGeometry(22.6, 0.45, 8, 64, Math.PI), dark, 0, 19.5, 0); rail.rotation.x = -Math.PI / 2;
+    box(45, 1.1, 1.4, yellow, 0, 20.4, -3);
+    box(45, 1.1, 1.4, yellow, 0, 20.4, -7);
+    box(3, 1.4, 5.6, dark, 7, 21.4, -5);
+    box(0.15, 5, 0.15, dark, 7, 18.4, -5);
+    torus(0.5, 0.16, yellow, 7, 15.6, -5);
+
+    cyl(25, 25, 1.4, concrete, 0, -12, 0);
+    const deck = mesh(new THREE.RingGeometry(7, 23.6, 64), glass(0x55666e, 0.28), 0, -2.5, 0);
+    deck.rotation.x = -Math.PI / 2;
+    // шахта реактора в разрезе и бассейн выдержки
+    mesh(new THREE.CylinderGeometry(6.6, 6.6, 7.5, 48, 1, true, Math.PI * 0.5, Math.PI), concrete.clone(), 0, -5, 0);
+    torus(6.6, 0.3, concrete, 0, -1.2, 0, null, 'y');
+    box(9, 5, 0.5, concrete, 16, -0.5, -15); box(9, 5, 0.5, concrete, 16, -0.5, -10);
+    box(0.5, 5, 5, concrete, 11.5, -0.5, -12.5); box(0.5, 5, 5, concrete, 20.5, -0.5, -12.5);
+    box(8.6, 4, 4.6, glass(0x1fb6ff, 0.35, { emissive: 0x0a4a70 }), 16, -0.8, -12.5);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) box(0.7, 2, 0.7, mat(0x8b98a8), 13 + i * 1.2, -1.8, -13.8 + j * 1.3);
+
+    // --- Корпус реактора (разрез) ---
+    const profile = [[0.1, -5.2], [2.6, -4.5], [4, -2.7], [4.25, 0], [4.25, 8.8], [4.8, 9.2], [4.8, 10.4]].map(p => new THREE.Vector2(p[0], p[1]));
+    mesh(new THREE.LatheGeometry(profile, 56, Math.PI * 0.32, Math.PI * 1.36), mat(0x7d8b99, { side: THREE.DoubleSide, metalness: 0.85, roughness: 0.3 }));
+    mesh(new THREE.SphereGeometry(4.8, 56, 18, Math.PI * 1.82, Math.PI * 1.36, 0, Math.PI / 2), mat(0x8592a0, { side: THREE.DoubleSide, metalness: 0.85, roughness: 0.3 }), 0, 10.4, 0).scale.y = 0.65;
+    torus(4.85, 0.28, dark, 0, 10.4, 0, null, 'y');
+    for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; cyl(0.17, 0.17, 1.1, steel, Math.cos(a) * 4.85, 10.6, Math.sin(a) * 4.85); }
+    // выгородка, опорная плита, блок защитных труб
+    mesh(new THREE.CylinderGeometry(3.45, 3.45, 7, 48, 1, true, Math.PI * 0.32, Math.PI * 1.36), mat(0x59636e, { side: THREE.DoubleSide }), 0, 1, 0);
+    cyl(3.5, 3.5, 0.25, steel, 0, -2.4, 0);
+    cyl(3.5, 3.5, 0.18, glass(0x9aa7b5, 0.35), 0, 4.5, 0);
+    for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) cyl(0.2, 0.2, 4.4, glass(0xb8c6d4, 0.22), x * 1.3, 6.8, z * 1.3);
+    water = cyl(3.95, 3.95, 12, glass(0x2aa8ff, 0.16, { emissive: 0x06324f }), 0, 2, 0);
+    // активная зона: шестигранные топливные сборки, как у настоящего ВВЭР
+    coreMat = mat(0x22c55e, { emissive: 0x115533, metalness: 0.3 });
+    const cells = [];
+    for (let q = -7; q <= 7; q++) for (let r = -7; r <= 7; r++) {
+      const x = 0.47 * (q + r / 2), z = 0.47 * r * 0.866;
+      if (Math.hypot(x, z) < 3.1) cells.push([x, z]);
+    }
+    const fuel = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.245, 0.245, 6, 6), coreMat, cells.length);
+    const caps = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.2, 0.35, 6), steel, cells.length);
+    const dummy = new THREE.Object3D();
+    cells.forEach(([x, z], i) => {
+      dummy.position.set(x, 1, z); dummy.updateMatrix(); fuel.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = 4.15; dummy.updateMatrix(); caps.setMatrixAt(i, dummy.matrix);
+    });
+    scene.add(fuel, caps);
+    live.glow = cyl(3.3, 3.3, 7, basic(0x3fa9ff, { transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 1, 0);
+    live.light = new THREE.PointLight(0x4fb4ff, 1, 30, 2);
+    live.light.position.set(0, 1, 5);
+    scene.add(live.light);
+    // стержни СУЗ и приводы
+    rodGroup = new THREE.Group();
+    scene.add(rodGroup);
+    const absorber = mat(0x14171c, { metalness: 0.9, roughness: 0.3 });
+    for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) {
+      cyl(0.13, 0.13, 6.4, absorber, x * 1.3, 0, z * 1.3, rodGroup);
+      cyl(0.06, 0.06, 9, steel, x * 1.3, 7.6, z * 1.3, rodGroup);
+      cyl(0.27, 0.27, 4, mat(0x8a949e), x * 1.3, 14.6, z * 1.3);
+      cyl(0.34, 0.34, 0.5, yellow, x * 1.3, 16.7, z * 1.3);
+    }
+    box(7, 0.3, 7, glass(0x55606a, 0.5), 0, 17.2, 0);
+
+    // --- 4 петли: горизонтальные парогенераторы и ГЦН ---
+    const flowK = () => activePumps() / 4;
+    live.sgWater = []; live.sgTubes = mat(0xc86a3c, { emissive: 0x50200c, metalness: 0.7 });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], i) => {
+      const x = sx * 14, z = sz * 9;
+      const sgMat = mat(0xd5d9de, { metalness: 0.8, roughness: 0.28, side: THREE.DoubleSide });
+      const sg = new THREE.Group();
+      sg.position.set(x, 8, z);
+      scene.add(sg);
+      // задняя половина корпуса сплошная, передняя стеклянная: видны трубки и вода
+      const back = mesh(new THREE.CylinderGeometry(2.5, 2.5, 10, 40, 1, true, 0, Math.PI), sgMat, 0, 0, 0, sg); back.rotation.z = Math.PI / 2;
+      const fr = mesh(new THREE.CylinderGeometry(2.5, 2.5, 10, 40, 1, true, Math.PI, Math.PI), glass(0xbfd6e8, 0.14), 0, 0, 0, sg); fr.rotation.z = Math.PI / 2;
+      [-5, 5].forEach(k => { ball(2.5, sgMat, k, 0, 0, sg).scale.x = 0.55; });
+      [-5, -1.7, 1.7, 5].forEach(k => torus(2.52, 0.14, dark, k, 0, 0, sg, 'x'));
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) {
+        const t = cyl(0.11, 0.11, 8.6, live.sgTubes, 0, -1.5 + r * 0.55, -1.4 + c * 0.7, sg);
+        t.rotation.z = Math.PI / 2;
+      }
+      const w = box(9.6, 3.4, 3.8, glass(0x2aa8ff, 0.3, { emissive: 0x073050 }), 0, -0.5, 0, sg);
+      live.sgWater.push(w);
+      cyl(0.55, 0.55, 4.4, mat(0xb4553a), -1, -0.2, 0, sg);
+      cyl(0.55, 0.55, 4.4, mat(0x3b6f9e), 1, -0.2, 0, sg);
+      cyl(0.8, 0.8, 0.7, steel, 0, 2.7, 0, sg);
+      [-3, 3].forEach(k => { box(0.8, 8, 3, dark, x + k, 1.6, z); box(1.4, 0.7, 4.2, steel, x + k, 5.6, z); });
+      sgs.push(sgMat);
+      // главный циркуляционный насос: улитка, вал, мотор с рёбрами, маховик
+      const body = mat(0x22c55e, { metalness: 0.55, roughness: 0.35 });
+      const px = sx * 8, pz = sz * 14;
+      ball(1.7, body, px, 1.5, pz).scale.y = 0.8;
+      torus(1.55, 0.55, body, px, 1.5, pz, null, 'y');
+      cyl(0.5, 0.5, 1.4, steel, px, 3.2, pz);
+      cyl(1.25, 1.25, 2.8, body, px, 5.1, pz);
+      for (let k = 0; k < 4; k++) torus(1.3, 0.09, dark, px, 4.1 + k * 0.6, pz, null, 'y');
+      cyl(1.5, 1.5, 0.45, steel, px, 6.8, pz);
+      [-1.1, 1.1].forEach(k => box(0.4, 3.6, 0.4, dark, px + k, -1, pz));
+      const fan = new THREE.Group();
+      fan.position.set(px, 7.2, pz);
+      scene.add(fan);
+      box(2.6, 0.18, 0.4, yellow, 0, 0, 0, fan);
+      box(0.4, 0.18, 2.6, yellow, 0, 0, 0, fan);
+      pumps.push({ body, fan, i });
+      pipe([V(sx * 3.9, 5.5, sz * 2), V(sx * 8, 6, sz * 6), V(x - sx * 4, 7, z)], 0.7, 0x8c3f2a, 0xff8a2a, flowK);
+      pipe([V(x, 6, z), V(sx * 13, 1.5, sz * 14), V(px + sx * 1.4, 1.5, pz)], 0.7, 0x2c5478, 0x38bdf8, flowK);
+      pipe([V(px - sx * 1.2, 1.5, pz - sz), V(sx * 6, 3, sz * 7), V(sx * 3.7, 3.8, sz * 2.4)], 0.7, 0x2c5478, 0x38bdf8, flowK);
+      pipe([V(x, 10.9, z), V(x, 13.5, z * 0.7), V(21, 13 + i * 0.6, sz * 3), V(34, 8, sz * 1.6), V(44, 3, sz * 1.2)], 0.42, 0xaab4ba, 0xd8f4ff, () => sim.p / 3200);
+      // питательная вода возвращается из конденсатора
+      pipe([V(44, -6, sz * 4), V(27, -6, sz * 6), V(sx * 19, 3, sz * 11), V(x + sx * 2, 7, z + sz * 2.2)], 0.28, 0x345a4a, 0x4ade80, () => sim.feedOn && !sim.feedFault && sim.blackout <= 0 ? sim.p / 3200 : 0);
+    });
+
+    // --- Компенсатор давления (в разрезе) ---
+    const pzrMat = mat(0xc77b30, { side: THREE.DoubleSide, metalness: 0.7 });
+    mesh(new THREE.CylinderGeometry(1.9, 1.9, 11, 36, 1, true, Math.PI * 0.35, Math.PI * 1.3), pzrMat, -3, 8, -17);
+    ball(1.9, pzrMat, -3, 13.5, -17).scale.y = 0.7;
+    ball(1.9, pzrMat, -3, 2.5, -17).scale.y = 0.7;
+    live.pzrWater = cyl(1.75, 1.75, 11, glass(0x2aa8ff, 0.45, { emissive: 0x0a3a60 }), -3, 8, -17);
+    live.heaters = mat(0x52332a, { emissive: 0x000000 });
+    for (let k = -1; k <= 1; k++) torus(1.1, 0.12, live.heaters, -3, 3.4 + (k + 1) * 0.45, -17, null, 'y');
+    pipe([V(-3, 2, -17), V(-6, 3.5, -12), V(-7.5, 5.8, -6)], 0.35, 0x8c5a22, 0xffd08a, () => Math.min(1, Math.abs(sim.p1 - 16.2)));
+
+    // --- Гидроёмкости САОЗ ---
+    live.ga = [];
+    [-13, -8.5, 4, 8.5].forEach(x => {
+      mesh(new THREE.CylinderGeometry(1.7, 1.7, 3.6, 28, 1, true), glass(0xc9d6e2, 0.22), x, 15, -17);
+      ball(1.7, mat(0x8fa0b0, { metalness: 0.8 }), x, 16.8, -17).scale.y = 0.6;
+      ball(1.7, mat(0x8fa0b0, { metalness: 0.8 }), x, 13.2, -17).scale.y = 0.6;
+      live.ga.push(cyl(1.55, 1.55, 3.6, glass(0x2aa8ff, 0.55, { emissive: 0x0b4670 }), x, 15, -17));
+      pipe([V(x, 12.2, -17), V(x * 0.55, 10, -11), V(Math.sign(x) * 2.2, 8, -3.8)], 0.22, 0x2c5478, 0x7dd3fc, () => sim.p1 < 11 && sim.mass < 80 && sim.ga > 0 ? 1 : 0);
+    });
+    // насос и бак аварийного залива
+    cyl(2.4, 2.4, 5, mat(0x3b6f9e), 17, -8.6, 9);
+    box(2.2, 1.4, 1.6, mat(0xdc2626), 12, -10.4, 9);
+    pipe([V(14.6, -9.5, 9), V(9, -8, 8), V(5.5, -1, 4.5), V(3.4, 3, 2.6)], 0.3, 0x7a2424, 0x7dd3fc, () => sim.eccs && (sim.blackout <= 0 || sim.diesel) && sim.p1 < 14 ? 1 : 0);
+    // спринклерные кольца под куполом
+    const sp = mesh(new THREE.TorusGeometry(14, 0.2, 8, 64), steel, 0, 34, 0); sp.rotation.x = Math.PI / 2;
+
+    // --- Ловушка расплава ---
+    cyl(8, 6, 4, mat(0x6b4a3a, { side: THREE.DoubleSide }), 0, -9.3, 0, null, true);
+    trapLava = mesh(new THREE.SphereGeometry(6.4, 32, 12), basic(0xff6a10), 0, -10.6, 0);
+    trapLava.visible = false;
+
+    // --- Машзал: турбина в разрезе, генератор, конденсаторы ---
+    box(44, 1, 20, dark, 58, -11.4, 0);
+    box(44, 0.5, 14, mat(0x46525c), 58, -4.2, 0);
+    const wall = mat(0xc9c5ba, { roughness: 0.9, metalness: 0.02 });
+    box(44, 22, 0.6, wall, 58, -1, -11);
+    for (let i = 0; i <= 6; i++) {
+      const x = 36 + i * 44 / 6;
+      box(0.6, 22, 0.6, dark, x, -1, -10.4); box(0.6, 0.6, 9, dark, x, 10.2, -6.2);
+    }
+    for (let i = 0; i < 9; i++) box(2.6, 4, 0.2, mat(0x8fd3ff, { emissive: 0x1d4d6b }), 39.5 + i * 4.8, 4, -10.6);
+    turbineRotor = new THREE.Group();
+    turbineRotor.position.set(0, 0, 0);
+    scene.add(turbineRotor);
+    cyl(0.55, 0.55, 30, steel, 55, 0, 0, turbineRotor).rotation.z = Math.PI / 2;
+    const bladeGeo = new THREE.BoxGeometry(0.18, 1.7, 0.4), bladeMat = mat(0xd9c27a, { metalness: 0.9, roughness: 0.25 });
+    const stages = [];
+    [[43, 1.5, 0], [48.5, 2.6, 1], [54, 2.9, 1], [59.5, 3.1, 1]].forEach(([cx, R]) => {
+      for (let j = -3; j <= 3; j++) if (j) stages.push([cx + j * 0.55, R * (0.45 + Math.abs(j) * 0.16)]);
+      mesh(new THREE.CylinderGeometry(R + 0.25, R + 0.25, 4.6, 36, 1, true, Math.PI * 0.5, Math.PI), mat(0x3f7f5f, { side: THREE.DoubleSide }), cx, 0, 0).rotation.z = Math.PI / 2;
+      [-2.3, 2.3].forEach(k => torus(R + 0.3, 0.18, steel, cx + k, 0, 0, null, 'x'));
+      box(3.4, 3, 6, mat(0x55646e), cx, -2.6 - R * 0.35, 0);
+    });
+    const blades = new THREE.InstancedMesh(bladeGeo, bladeMat, stages.length * 22);
+    const d2 = new THREE.Object3D();
+    let n = 0;
+    stages.forEach(([x, R]) => {
+      for (let k = 0; k < 22; k++) {
+        const a = k / 22 * Math.PI * 2;
+        d2.position.set(x, Math.cos(a) * R * 0.6, Math.sin(a) * R * 0.6);
+        d2.rotation.set(a, 0.5, 0);
+        d2.scale.set(1, R / 1.7 * 0.75, 1);
+        d2.updateMatrix();
+        blades.setMatrixAt(n++, d2.matrix);
+      }
+    });
+    turbineRotor.add(blades);
+    cyl(3, 3, 8, mat(0x2563eb, { metalness: 0.6 }), 67, 0, 0).rotation.z = Math.PI / 2;
+    [63.2, 65.5, 68.5, 70.8].forEach(x => torus(3.05, 0.2, steel, x, 0, 0, null, 'x'));
+    cyl(1.2, 1.2, 2.5, mat(0x8a949e), 72.4, 0, 0).rotation.z = Math.PI / 2;
+    for (let i = 0; i < 3; i++) box(4.6, 4, 8, mat(0x4b7f96, { metalness: 0.7 }), 48.5 + i * 5.5, -8.4, 0);
+    pipe([V(48, -10, 9), V(20, -11, 24), V(-20, -11, 8), V(-44, -10, -8), V(-56, -9, -12)], 0.9, 0x2c5478, 0x38bdf8, () => sim.pElec / 1200);
+
+    // --- Трансформаторы и ЛЭП ---
+    [-4, 4].forEach(z => { box(3, 4, 4, mat(0x5b6b74), 84, -10, z); for (let k = -1; k <= 1; k++) cyl(0.25, 0.4, 1.8, mat(0xb8e0d0), 84, -7.1, z + k * 1.2); });
+    pipe([V(70, 2.8, 0), V(78, 0, 0), V(84, -6.2, 0)], 0.2, 0x555555, 0xfff27a, () => sim.pElec / 1200);
+    const pylon = x => {
+      [-1, 1].forEach(a => [-1, 1].forEach(b => { const l = box(0.3, 21, 0.3, steel, x + a * 1.2, -1.8, b * 1.2); l.rotation.z = a * 0.09; l.rotation.x = -b * 0.09; }));
+      box(0.4, 0.4, 9, steel, x, 8, 0);
+    };
+    pylon(98); pylon(122);
+    [-4, 4].forEach(z => pipe([V(84, -6, z), V(98, 8, z), V(110, 5.5, z), V(122, 8, z), V(140, 4, z)], 0.09, 0x777777, 0xfff27a, () => sim.pElec / 1200));
+
+    // --- Градирни, венттруба, дизельная ---
+    const prof = [[10.5, 0], [8.3, 7], [6.6, 15], [6, 22], [6.4, 28], [7.3, 33]].map(p => new THREE.Vector2(p[0], p[1]));
+    [[-58, -35], [-58, -5]].forEach(([x, z]) => {
+      mesh(new THREE.LatheGeometry(prof, 48), concrete, x, -12, z);
+      torus(7.3, 0.25, concrete, x, 21, z, null, 'y');
+      const pool = mesh(new THREE.CircleGeometry(12.5, 40), mat(0x1d5d7a, { metalness: 0.2, roughness: 0.15 }), x, -12, z); pool.rotation.x = -Math.PI / 2;
+    });
+    for (let i = 0; i < 10; i++) cyl(1.3, 1.4, 5, mat(i % 2 ? 0xe7e2dc : 0xb83227, { metalness: 0.1 }), 30, -9.5 + i * 5, -28);
+    box(12, 5, 7, mat(0x7c6f5c), -30, -9.7, 24);
+    box(12.4, 0.5, 7.4, dark, -30, -7, 24);
+    cyl(0.6, 0.6, 4, dark, -34, -5, 24); cyl(0.6, 0.6, 4, dark, -27, -5, 24);
+    box(14, 7, 9, mat(0x8d9aa0), 8, -8.7, -38);
+    for (let i = 0; i < 4; i++) box(2, 2.4, 0.2, mat(0x8fd3ff, { emissive: 0x2a5d7a }), 3 + i * 3.4, -8, -33.4);
+    // деревья вокруг площадки
+    const trees = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 5, 7), mat(0x1f5133, { roughness: 1, metalness: 0 }), 220);
+    const t = new THREE.Object3D();
+    for (let i = 0; i < 220; i++) {
+      const a = i * 2.39996, R = 88 + (i * 37 % 80), s = 0.7 + (i % 7) * 0.12;
+      t.position.set(Math.cos(a) * R * 1.25, -12.3 + 2.5 * s, Math.sin(a) * R * 0.85 - (Math.abs(Math.sin(a)) < 0.25 ? 40 : 0));
+      t.scale.setScalar(s); t.updateMatrix(); trees.setMatrixAt(i, t.matrix);
+    }
+    scene.add(trees);
+
+    label('Реактор', 0, 19, 0);
+    label('Парогенератор', -17, 11.5, 9);
+    label('ГЦН', 8, 9, 14);
+    label('Компенсатор давления', -3, -0.5, -17);
+    label('Гидроёмкости САОЗ', 6, 19, -17);
+    label('Бассейн выдержки', 17, 3, -12);
+    label('Турбина', 51, 6, 0);
+    label('Генератор', 68, 5.5, 0);
+    label('Градирни', -58, 25, -5);
+    label('ЛЭП', 98, 11, 0);
+  }
+
+  function init() {
+    wrap = document.getElementById('three-wrap');
+    const w = wrap.clientWidth || 600, h = wrap.clientHeight || 460;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+    catch (e) { tip('WebGL недоступен: 3D выключено, пульт работает.'); return; }
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    wrap.appendChild(renderer.domElement);
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a1016);
+    camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 700);
+    scene.add(new THREE.HemisphereLight(0xdff2ff, 0x1c2420, 0.35));
+    sun = new THREE.DirectionalLight(0xfff0d8, 1.05);
+    sun.position.set(30, 70, 55);
+    scene.add(sun);
+    environment();
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+    gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    puffMap = new THREE.CanvasTexture(c);
+    build();
+    // тени только на больших экранах, чтобы телефон не тормозил
+    if (window.innerWidth > 900) {
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 80, bottom: -80, near: 1, far: 250 });
+      sun.shadow.bias = -0.0006;
+      scene.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) { o.receiveShadow = true; o.castShadow = !o.material.transparent; } });
+      front.forEach(o => { o.castShadow = false; });
+    }
+    const lb = document.createElement('button');
+    lb.className = 'cam-btn lbl-btn';
+    lb.textContent = '🏷 Подписи';
+    lb.onclick = () => { labelsOn = !labelsOn; };
+    wrap.appendChild(lb);
+    const pts = new Map();
+    let pinch = 0;
+    const dom = renderer.domElement;
+    dom.style.touchAction = 'none';
+    const zoom = d => { cam.tRadius = Math.max(16, Math.min(220, cam.tRadius + d)); };
+    dom.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); dom.setPointerCapture(e.pointerId); });
+    const up = e => { pts.delete(e.pointerId); pinch = 0; };
+    dom.addEventListener('pointerup', up);
+    dom.addEventListener('pointercancel', up);
+    dom.addEventListener('pointermove', e => {
+      const p = pts.get(e.pointerId);
+      if (!p) return;
+      if (pts.size === 1) { cam.tTheta -= (e.clientX - p.x) * 0.008; cam.tPhi = Math.max(0.1, Math.min(1.5, cam.tPhi - (e.clientY - p.y) * 0.008)); }
+      p.x = e.clientX; p.y = e.clientY;
+      if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoom((pinch - d) * 0.15); pinch = d; }
+    });
+    dom.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY * 0.05); }, { passive: false });
+    new ResizeObserver(() => {
+      const nw = wrap.clientWidth, nh = wrap.clientHeight;
+      if (nw > 0 && nh > 0) { camera.aspect = nw / nh; camera.updateProjectionMatrix(); renderer.setSize(nw, nh); }
+    }).observe(wrap);
+    requestAnimationFrame(render);
+  }
+
+  const rooms = {
+    all: [[14, 5, 0], 100, 1.08, 0.12, 'Блок в разрезе: реактор, парогенераторы, насосы, машзал и градирни'],
+    core: [[0, 4, 0], 29, 1.33, 0, 'Корпус реактора: шестигранные сборки топлива, стержни входят сверху, свечение растёт с мощностью'],
+    loops: [[0, 6, 0], 54, 0.72, 0.22, 'Первый контур: оранжевые нитки горячие, синие холодные, зелёные несут питательную воду'],
+    turb: [[57, -1, 0], 40, 1.25, 0.15, 'Машзал: турбина в разрезе, конденсаторы и генератор'],
+    out: [[0, 8, 0], 150, 1.2, 0.5, 'Гермооболочка снаружи: двойной бетонный купол']
+  };
+  function setRoom(name) {
+    const [t, r, phi, th, text] = rooms[name];
+    room = name;
+    cam.tLookAt.set(...t);
+    cam.tRadius = r * (wrap && wrap.clientWidth < wrap.clientHeight * 1.3 ? 1.4 : 1);
+    cam.tPhi = phi; cam.tTheta = th;
+    front.forEach(o => { o.visible = name === 'out'; });
+    tip(text);
+    document.querySelectorAll('.room-btn').forEach(b => b.classList.toggle('active', b.dataset.room === name));
+  }
+
+  // ---------- Кино ----------
+  const SCRIPTS = {
+    melt: { boom: 11,
+      cam: [[0, [0, 8, 34], [0, 2, 0]], [4, [10, 4, 24], [0, 0, 0]], [7, [20, -5, 30], [0, -8, 0]], [10, [20, -5, 30], [0, -8, 0]], [12, [60, 30, 110], [0, 12, 0]], [17, [-40, 40, 120], [0, 14, 0]]],
+      text: [[0, 'Воды в корпусе почти нет. Зона раскаляется остаточным теплом'], [3.5, 'Твэлы плавятся и стекают на дно корпуса'], [6.5, 'Расплав прожигает корпус и попадает в ловушку'], [11, 'Гермооболочка держит: радиация остаётся внутри']] },
+    contain: { boom: 9,
+      cam: [[0, [20, 14, 40], [0, 6, 0]], [4, [50, 25, 80], [0, 14, 0]], [9, [70, 30, 90], [0, 20, 0]], [14, [-50, 40, 110], [0, 25, 0]]],
+      text: [[0, 'Пар и водород заполняют купол'], [4, 'Давление выше расчётного, бетон трескается'], [9, 'Водород взрывается и пробивает оболочку']] }
+  };
+  function explode(kind, hooks) {
+    reset();
+    cine = { kind, s: SCRIPTS[kind], t: 0, hooks, boomed: false, done: false, shake: 0, text: '', free: false };
+    front.forEach(o => { o.visible = kind === 'contain'; });
+    scene.background.setHex(0x05070c);
+    sun.intensity = 0.8;
+  }
+  function cineStep(dt) {
+    const c = cine;
+    c.t += dt;
+    c.shake = Math.max(0, c.shake - dt * 1.4);
+    const t = c.t;
+    if (c.kind === 'melt') {
+      water.scale.y = Math.max(0.02, 1 - t / 3); water.position.y = 2 - 6 * (1 - water.scale.y);
+      coreMat.color.setRGB(1, Math.max(0.15, 0.7 - t * 0.08), 0.05); coreMat.emissive.setRGB(Math.min(1, t / 4), t / 20, 0);
+      rodGroup.position.y = -2.7;
+      const sink = Math.max(0, Math.min(1, (t - 4) / 4));
+      trapLava.visible = t > 5;
+      trapLava.scale.set(sink, Math.max(0.01, sink * 0.2), sink);
+      if (t > 3 && Math.random() < 0.4) puff(Math.random() * 6 - 3, t > 6 ? -8 : 2, Math.random() * 6 - 3, 0xffc89a, 2, 4, 1.6);
+    } else if (!c.boomed) {
+      if (Math.random() < 0.6) puff(Math.random() * 30 - 15, Math.random() * 20 + 4, Math.random() * 30 - 15, 0xe8f0f4, 5, 3, 2);
+      if (t > 4) c.shake = Math.max(c.shake, 0.4);
+    }
+    if (t >= c.s.boom && !c.boomed) {
+      c.boomed = true;
+      front.forEach(o => { o.visible = true; });
+      if (c.kind === 'contain') {
+        front.forEach((o, i) => { cracked.push(o); o.position.z += i ? 10 : 6; o.position.y += i ? 9 : -4; o.rotation.x = i ? 0.5 : 0.18; });
+        for (let i = 0; i < 90; i++) puff(Math.random() * 20 - 10, 25 + Math.random() * 14, Math.random() * 20 - 5, i % 3 ? 0x4a4a46 : 0xff8a20, 8, 4 + Math.random() * 10, 5);
+        c.shake = 2.5; c.hooks.flash(); c.hooks.boom();
+      }
+    }
+    if (c.boomed && c.kind === 'contain' && Math.random() < 0.6) puff(Math.random() * 10 - 5, 34, Math.random() * 10, Math.random() < 0.3 ? 0xff7a1f : 0x2c3331, 7, 8, 4);
+    if (t >= c.s.boom + 5 && !c.done) { c.done = true; c.hooks.done(); }
+    if (c.free) return;
+    const k = c.s.cam;
+    let i = 0;
+    while (i < k.length - 1 && t > k[i + 1][0]) i++;
+    const a = k[i], b = k[Math.min(i + 1, k.length - 1)];
+    let f = b[0] > a[0] ? Math.min(1, (t - a[0]) / (b[0] - a[0])) : 1;
+    f = f * f * (3 - 2 * f);
+    const pos = V(...a[1]).lerp(V(...b[1]), f), look = V(...a[2]).lerp(V(...b[2]), f);
+    if (wrap.clientWidth < wrap.clientHeight) pos.sub(look).multiplyScalar(1.6).add(look);
+    camera.position.copy(pos).add(V((Math.random() - 0.5) * c.shake, (Math.random() - 0.5) * c.shake, 0));
+    camera.lookAt(look);
+    cam.lookAt.copy(look); cam.tLookAt.copy(look);
+    const line = c.s.text.filter(x => x[0] <= t).pop();
+    if (line && line[1] !== c.text) { c.text = line[1]; c.hooks.caption(line[1]); }
+  }
+  function skip() { if (cine) { const end = cine.s.boom + 5; while (cine.t < end) cineStep(0.1); } }
+  function lookAround() {
+    if (!cine) return;
+    cine.free = true;
+    const p = camera.position.clone().sub(cam.lookAt);
+    cam.radius = p.length();
+    cam.phi = Math.acos(p.y / cam.radius);
+    cam.theta = cam.tTheta = Math.atan2(p.x, p.z);
+    cam.tRadius = wrap.clientWidth < wrap.clientHeight * 1.3 ? 170 : 125;
+    cam.tPhi = 1.05;
+    cam.tLookAt.set(0, 8, 0);
+  }
+  function reset() {
+    if (!scene) return;
+    cine = null;
+    cracked.splice(0).forEach((o, i) => { o.position.set(0, i ? 18 : 3, 0); o.rotation.x = 0; });
+    puffs.splice(0).forEach(p => scene.remove(p.s));
+    trapLava.visible = false;
+    water.scale.y = 1; water.position.y = 2;
+    front.forEach(o => { o.visible = false; });
+    scene.background.setHex(0x0a1016);
+    sun.intensity = 1.05;
+  }
+
+  function render(now) {
+    requestAnimationFrame(render);
+    const dt = Math.min(cine ? 0.12 : 0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    const run = ui.speed > 0 || cine;
+    if (run) clock += dt;
+    if (!cine || cine.free) {
+      cam.theta += (cam.tTheta - cam.theta) * 0.1;
+      cam.phi += (cam.tPhi - cam.phi) * 0.1;
+      cam.radius += (cam.tRadius - cam.radius) * 0.1;
+      cam.lookAt.lerp(cam.tLookAt, 0.1);
+      camera.position.set(cam.lookAt.x + cam.radius * Math.sin(cam.phi) * Math.sin(cam.theta), cam.lookAt.y + cam.radius * Math.cos(cam.phi), cam.lookAt.z + cam.radius * Math.sin(cam.phi) * Math.cos(cam.theta));
+      camera.lookAt(cam.lookAt);
+    }
+    if (!cine) {
+      const h = Math.min(1, sim.p / 3200);
+      if (sim.tfuel > 1200) coreMat.color.setHex(0xff3b20); else coreMat.color.setRGB(0.1 + h * 0.75, 0.75 - h * 0.15, 0.35 - h * 0.25);
+      coreMat.emissive.copy(coreMat.color).multiplyScalar(0.15 + h * 0.45);
+      rodGroup.position.y = 4 - sim.rod / 100 * 6.7;
+      water.scale.y = Math.max(0.02, sim.mass / 100);
+      water.position.y = 2 - 6 * (1 - water.scale.y);
+      if (run && sim.leak && Math.random() < 0.6) puff(-9, 6, 7, 0xe8f0f4, 2.5, 5, 1.6);
+      if (run && sim.pElec > 100 && Math.random() < 0.25) puff(-58 + Math.random() * 6 - 3, 22, (Math.random() < 0.5 ? -35 : -5), 0xc8d4d8, 7, 4, 4);
+    } else cineStep(dt);
+    if (run) {
+      flows.forEach(f => {
+        const s = cine ? 0 : Math.max(0, f.speed());
+        f.tex.offset.x = (f.tex.offset.x - dt * s * 1.4) % 1;
+        f.m.emissiveIntensity = s > 0.03 ? 0.9 : 0;
+      });
+      turbineRotor.rotation.x += sim.rpm / 3000 * 6 * dt;
+    }
+    const k = cine ? 0 : Math.min(1.1, sim.p / 3200);
+    live.glow.material.opacity = 0.03 + k * 0.17 + Math.sin(clock * 7) * 0.008;
+    live.light.intensity = 0.2 + k * 1.6;
+    live.sgWater.forEach(w => { const h = Math.max(0.03, sim.sg / 60); w.scale.y = h; w.position.y = -2.2 + 1.7 * h; });
+    const pz = Math.max(0.02, sim.pzr / 100);
+    live.pzrWater.scale.y = pz; live.pzrWater.position.y = 8 - 5.5 * (1 - pz);
+    live.heaters.emissive.setHex(sim.heaters || (sim.autoPress && sim.p1 < 16.1) ? 0xff5a20 : 0x000000);
+    live.ga.forEach(w => { const h = Math.max(0.02, sim.ga / 25); w.scale.y = h; w.position.y = 15 - 1.8 * (1 - h); });
+    labels.forEach(l => { l.visible = labelsOn && !cine && room !== 'out' && (room !== 'core' || l === labels[0]); });
+    if (run && !cine) {
+      if (sim.sprinkler && (sim.blackout <= 0 || sim.diesel) && Math.random() < 0.8) { const a = Math.random() * 6.28; puff(Math.cos(a) * 14, 33, Math.sin(a) * 14, 0x9fd8ff, 1.2, -13, 2.2); }
+      if (sim.porv && Math.random() < 0.6) puff(-3, 15, -17, 0xf0f4f6, 1.6, 6, 1.4);
+      if (sim.diesel && Math.random() < 0.3) puff(-34 + (Math.random() < 0.5 ? 0 : 7), -3, 24, 0x50565a, 1.5, 4, 2.5);
+    }
+    pumps.forEach(p => {
+      const on = sim.pumps[p.i] && sim.blackout <= 0;
+      p.body.color.setHex(sim.faulted[p.i] ? 0xef4444 : on ? 0x22c55e : 0x56636b);
+      if (on && run) p.fan.rotation.y += dt * 9;
+    });
+    sgs.forEach(m => m.color.setHex(sim.sg < 35 ? 0xe59a5a : 0xd5d9de));
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const p = puffs[i];
+      if (run) { p.life -= dt; p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt; p.s.scale.addScalar(dt * 2.4); }
+      p.s.material.opacity = Math.max(0, p.life / p.max) * 0.65;
+      if (p.life <= 0) { scene.remove(p.s); p.s.material.dispose(); puffs.splice(i, 1); }
+    }
+    renderer.render(scene, camera);
+  }
+  return { init, setRoom, explode, skip, lookAround, reset, cam };
+})();
+
+// =====================================================================
+// СПРАВОЧНИК, ОБУЧЕНИЕ И ПУЛЬТ ВВЭР-1200
+// =====================================================================
+const H = (sev, t, why, ...todo) => ({ sev, t, why, todo });
+const HELP = {
+  az: H('crit', 'Сработала аварийная защита', 'Все стержни упали в зону. Реактор заглушен, но топливо ещё греется остаточным теплом.', 'Убедиться, что работают насосы и парогенераторы получают воду.', 'Когда мощность ниже 300 МВт, нажать «Взвести АЗ».', 'Поднимать мощность заново.'),
+  loca: H('crit', 'Течь первого контура', 'Вода уходит из реактора в гермооболочку. Если зона оголится, топливо расплавится.', 'Нажать АЗ.', 'Включить «САОЗ (аварийный залив)».', 'Включить «Спринклеры» против давления в оболочке.', 'Потом «Ремонт» закроет течь.'),
+  pressHigh: H('warn', 'Высокое давление первого контура', 'Вода греется и расширяется.', 'Включить «Авто-давление» или впрыск в компенсатор.', 'Снизить мощность или улучшить теплосъём.'),
+  pressLow: H('warn', 'Низкое давление первого контура', 'Вода может закипеть прямо в реакторе.', 'Включить «Авто-давление» или нагреватели компенсатора.', 'Проверить, нет ли течи.'),
+  boiling: H('crit', 'Кипение в активной зоне', 'Горячая нитка выше температуры кипения: пар плохо охлаждает твэлы.', 'Снизить мощность или нажать АЗ.', 'Включить все ГЦН.', 'Поднять давление до 16 МПа.'),
+  lowWater: H('crit', 'Мало воды в реакторе', 'Запас теплоносителя меньше 70%.', 'Включить САОЗ.', 'При обесточивании сначала дизели.'),
+  sgLow: H('crit', 'Парогенераторы пустеют', 'Без воды второго контура тепло некуда отдавать.', 'Включить «Питательную воду» или «Аварийную подпитку».', 'Если питательный насос отказал: снизить мощность и нажать «Ремонт».'),
+  pumps: H('warn', 'Не все ГЦН работают', 'Расход меньше, температура на выходе растёт.', 'Включить насосы на вкладке КОНТУР 1.', 'Повреждённый насос чинится кнопкой «Ремонт».'),
+  blackout: H('crit', 'Обесточивание', 'Главные насосы стоят. Без питания работают только дизели и пассивные системы.', 'Включить «Дизель-генераторы».', 'Включить «СПОТ» (пассивный отвод тепла).', 'Включить «Аварийную подпитку».'),
+  fuelHot: H('crit', 'Перегрев топлива', 'Выше 1200 °C оболочки твэлов разрушаются и выделяют водород.', 'АЗ, залив САОЗ, насосы.', 'Проверить, включены ли рекомбинаторы водорода.'),
+  cont: H('crit', 'Растёт давление в гермооболочке', 'Пар из течи копится под куполом. Выше 500 кПа оболочка не выдержит.', 'Включить «Спринклеры».', 'Остановить течь, заглушить реактор.'),
+  h2: H('crit', 'Водород под куполом', 'Если водорода накопится много, он взорвётся.', 'Включить «Рекомбинаторы водорода».'),
+  noMoney: H('warn', 'Бюджет в минусе', 'Насосы потребляют деньги, а выработки нет.', 'Включить турбину и поднять мощность.')
+};
+const FAIL = {
+  melt: ['РАСПЛАВЛЕНИЕ АКТИВНОЙ ЗОНЫ', 'Топливо долго оставалось без охлаждения. Расплав попал в ловушку под реактором, оболочка выдержала.', 'После АЗ реактор всё ещё греется. Всегда оставляй воду и отвод тепла: САОЗ, дизели, СПОТ.'],
+  contain: ['РАЗРУШЕНИЕ ГЕРМООБОЛОЧКИ', 'Давление пара и водорода под куполом превысило расчётное.', 'Включай спринклеры при течи и не отключай рекомбинаторы.']
+};
+
+function activeAlarms() {
+  const a = [], add = (c, k) => { if (c) a.push(k); };
+  add(sim.az, 'az');
+  add(sim.leak > 0, 'loca');
+  add(sim.p1 > 17, 'pressHigh');
+  add(sim.p1 < 15 && sim.scenario !== 'cold', 'pressLow');
+  add(sim.thot > tsat(sim.p1) - 3 && sim.pth > 150, 'boiling');
+  add(sim.mass < 70, 'lowWater');
+  add(sim.sg < 35, 'sgLow');
+  add(sim.p > 500 && sim.pumps.filter(Boolean).length < 4, 'pumps');
+  add(sim.blackout > 0, 'blackout');
+  add(sim.tfuel > 1200, 'fuelHot');
+  add(sim.contP > 160, 'cont');
+  add(sim.h2 > 2, 'h2');
+  add(sim.money < 0, 'noMoney');
+  return a;
+}
+
+const T = (t, x, tab, el, ok) => ({ t, x, tab, el, ok });
+const TUTORIAL = [
+  T('ВВЭР: вода под давлением', 'Вода одновременно охлаждает топливо и замедляет нейтроны. Чем она горячее, тем слабее реакция, поэтому реактор сам себя тормозит. Мощностью управляют стержнями и борной кислотой в воде.'),
+  T('Подними давление', 'Вкладка КОНТУР 1: включи «Авто-давление» и дождись 16 МПа.', 'k1', 'c-autoPress', () => sim.autoPress && sim.p1 > 15.9),
+  T('Запусти насосы', 'Включи все четыре ГЦН.', 'k1', 'c-pumps', () => activePumps() === 4),
+  T('Дай воду парогенераторам', 'Вкладка КОНТУР 2: включи «Питательную воду».', 'k2', 'c-feedOn', () => sim.feedOn && sim.sg > 55),
+  T('Разбавь бор', 'Вкладка РЕАКТОР: уставка бора 5,0 г/кг. Бор поглощает нейтроны, меньше бора значит больше реактивности. Ускорь время.', 'core', 'c-boronSet', () => sim.boron <= 5.05),
+  T('Извлеки стержни', 'Поставь погружение стержней 30%. Мощность начнёт расти.', 'core', 'c-rodSet', () => sim.rod <= 31),
+  T('Набери мощность', 'Понемногу разбавляй бор до 4,0 г/кг. Реактор сам выходит на новый уровень.', 'core', 'c-boronSet', () => sim.p >= 1200),
+  T('Запусти турбину', 'Вкладка КОНТУР 2: включи «Турбину» и дождись 3000 об/мин.', 'k2', 'c-turbineOn', () => sim.turbineOn && sim.pElec > 300),
+  T('Номинал', 'Выдвинь стержни до 10% и разбавь бор до 3,5. Ксенон будет понемногу копиться, это нормально.', 'core', 'c-boronSet', () => sim.p >= 2850),
+  T('Ты вывел ВВЭР на мощность!', 'Попробуй сценарий с течью: там важнее всего сохранить воду в реакторе.')
+];
+
+
+// =====================================================================
+// СВЯЗЬ С ОБЩИМ МЕНЮ: кошелёк, бонус сложности, прокачка, читы
+// =====================================================================
+const HUB = (() => {
+  try { if (window.parent !== window && window.parent.HUB) return window.parent.HUB; } catch (e) { /* открыто отдельно */ }
+  let money = 150000;
+  return { get money() { return money; }, set money(v) { money = v; }, level: (r, id) => 3, cheats: {}, mode: 'sandbox', shop: () => '', buy: () => false, save() {}, BONUS: { easy: 1, light: 1.25, normal: 1.6, real: 2.5 } };
+})();
+
+const wallet = {
+  last: 0,
+  bonus() { return HUB.BONUS[sim.diff] * (1 + 0.1 * HUB.level(REACTOR, 'eff')); },
+  attach() { sim.money = this.last = HUB.money; applyMods(); },
+  sync() {
+    let d = sim.money - this.last;
+    if (d > 0) d *= this.bonus(); // бонус действует только на доход
+    HUB.money = Math.max(-50000, HUB.money + d);
+    sim.money = this.last = HUB.money;
+    applyMods();
+  }
+};
+// стоимость ремонта с учётом своей бригады
+const price = base => Math.round(base * (1 - 0.25 * HUB.level(REACTOR, 'repair')));
+
+function openShop() {
+  openModal('🛠 Прокачка', HUB.shop(REACTOR));
+  $('help-body').querySelectorAll('[data-buy]').forEach(b => {
+    b.onclick = () => {
+      if (HUB.buy(REACTOR, b.dataset.buy)) { sfx.coin(); applyMods(); wallet.sync(); addLog('Улучшение куплено.'); openShop(); }
+    };
+  });
+}
+
+const REACTOR = 'vver';
+function applyMods() {
+  const l = id => HUB.level(REACTOR, id);
+  Object.assign(MODS, { sg: 1 + 0.1 * l('sg'), eccs: 1 + 0.4 * l('eccs'), drives: 1 + 0.5 * l('drives') });
+  CHEATS.noBoom = !!HUB.cheats.noBoom;
+}
+const PANEL = [
+  ['core', 'РЕАКТОР', [
+    ['sl', 'rodSet', 'Стержни (погружение)', 0, 100, 1, '%', 'rod'],
+    ['sl', 'boronSet', 'Борная кислота', 0, 10, 0.1, 'г/кг', 'boron'],
+    ['sw', 'armOn', 'АРМ: держать мощность'],
+    ['sl', 'powerSet', 'Уставка АРМ', 10, 100, 5, '%'],
+    ['sw', 'autoAz', 'Авто-защита'],
+    ['btn', 'reset', '↺ Взвести АЗ']]],
+  ['k1', 'КОНТУР 1', [
+    ['btn', 'pumps', 'ГЦН: включить / выключить все'],
+    ['sw', 'autoPress', 'Авто-давление'], ['sw', 'heaters', 'Нагреватели КД (давление ↑)'], ['sw', 'spray', 'Впрыск в КД (давление ↓)']]],
+  ['k2', 'КОНТУР 2', [
+    ['sw', 'feedOn', 'Питательная вода'], ['sw', 'auxFeed', 'Аварийная подпитка ПГ'], ['sw', 'turbineOn', 'Турбина и генератор'],
+    ['sw', 'autoLoad', 'Авто-нагрузка турбины'], ['sl', 'loadSet', 'Нагрузка турбины', 0, 100, 1, '%']]],
+  ['safe', 'ЗАЩИТЫ', [
+    ['sw', 'eccs', 'САОЗ (аварийный залив)'], ['sw', 'spot', 'СПОТ (пассивный отвод)'], ['sw', 'diesel', 'Дизель-генераторы'],
+    ['sw', 'sprinkler', 'Спринклеры оболочки'], ['sw', 'recomb', 'Рекомбинаторы водорода'],
+    ['btn', 'repair', '🔧 Ремонт (30 000 ₽)']]]
+];
+const METRICS = [
+  ['p', 'ТЕПЛОВАЯ МОЩНОСТЬ'], ['el', 'В СЕТЬ'], ['rho', 'РЕАКТИВНОСТЬ'], ['decay', 'ОСТАТОЧНОЕ ТЕПЛО'],
+  ['p1', 'ДАВЛЕНИЕ 1 КОНТУРА'], ['t', 'ГОРЯЧАЯ / ХОЛОДНАЯ'], ['tf', 'ТОПЛИВО'], ['mass', 'ВОДА В РЕАКТОРЕ'],
+  ['pzr', 'УРОВЕНЬ КД'], ['sg', 'ПАРОГЕНЕРАТОРЫ'], ['cont', 'ГЕРМООБОЛОЧКА'], ['dmg', 'ПОВРЕЖДЕНИЕ ЗОНЫ']
+];
+const BUTTONS = {
+  reset: () => resetAZ(),
+  pumps: () => {
+    const on = activePumps() < sim.faulted.filter(x => !x).length;
+    sim.pumps = sim.faulted.map(f => on && !f);
+    addLog(on ? 'ГЦН включены.' : 'ГЦН отключены.', on ? 'info' : 'warn');
+  },
+  repair: () => {
+    if (!sim.leak && !sim.feedFault && !sim.faulted.some(Boolean) && !sim.damage) return addLog('Всё исправно.');
+    if (sim.money < price(30000)) return addLog('Не хватает денег на ремонт.', 'warn', 'noMoney');
+    sim.money -= price(30000);
+    sim.leak = 0; sim.feedFault = false; sim.faulted.fill(false); sfx.coin();
+    if (sim.az && sim.tfuel < 500) sim.damage = 0;
+    addLog('Течь и оборудование отремонтированы.');
+  }
+};
+const FAULTS = [
+  () => { const i = sim.pumps.findIndex(Boolean); if (i < 0) return false; sim.pumps[i] = false; sim.faulted[i] = true; addLog(`ВВОДНАЯ: отказ ГЦН-${i + 1}!`, 'crit', 'pumps'); return true; },
+  () => { if (sim.leak) return false; sim.leak = 0.45; addLog('ВВОДНАЯ: разрыв трубы первого контура!', 'crit', 'loca'); return true; },
+  () => { if (sim.feedFault) return false; sim.feedFault = true; addLog('ВВОДНАЯ: отказ питательного насоса!', 'crit', 'sgLow'); return true; },
+  () => { if (sim.blackout > 0) return false; sim.blackout = 90; addLog('ВВОДНАЯ: обесточивание станции!', 'crit', 'blackout'); return true; }
+];
+const CFG = {
+  first: 'nominal',
+  chart: [['p', '#22ff88', 3600], ['t', '#ffb020', 360], ['p1', '#38bdf8', 20]],
+  startTab: sc => sc === 'loca' ? 'safe' : 'core',
+  messages: { cold: ['Реактор заглушен. Следуй шагам обучения.', 'info'], nominal: ['Блок на номинале.', 'info'], load: ['Мощность 50%. Переведи блок на 100%.', 'info'], loca: ['Внимание: сейчас что-то пойдёт не так…', 'warn'] },
+  emergency: () => trip(),
+  allow: key => {
+    if (key === 'rodSet') { if (sim.az) return false; sim.armOn = false; }
+    if (key === 'loadSet') sim.autoLoad = false;
+    return true;
+  },
+  hum: () => sfx.updateLoops(activePumps() * 2, sim.p, 0),
+  metricsRender(s, set, level) {
+    set('p', `${Math.round(s.p)} МВт`, `${(s.p / 32).toFixed(1)}% • АЗ ${s.az ? 'сработала' : 'взведена'}`, level(s.p > 3300, s.p < 600));
+    set('el', `${Math.round(s.pElec)} МВт`, `турбина ${Math.round(s.rpm)} об/мин`);
+    set('rho', `${s.rho > 0.004 ? '+' : ''}${s.rho.toFixed(2)} β`, s.rate > 0.002 ? '↑ растёт' : s.rate < -0.002 ? '↓ падает' : 'стабильно', level(s.rho > 0.4));
+    set('decay', `${Math.round(s.decay)} МВт`, 'греет даже после АЗ');
+    set('p1', `${s.p1.toFixed(1)} МПа`, `кипение при ${Math.round(tsat(s.p1))} °C`, level(s.p1 > 17.6 || s.p1 < 12, s.p1 > 17 || s.p1 < 15));
+    set('t', `${Math.round(s.thot)} / ${Math.round(s.tcold)}`, `средняя ${Math.round(s.tavg)} °C`, level(s.thot > tsat(s.p1), s.thot > 338));
+    set('tf', `${Math.round(s.tfuel)} °C`, 'опасно выше 1200', level(s.tfuel > 1200, s.tfuel > 1000));
+    set('mass', `${Math.round(s.mass)} %`, `насосов: ${activePumps()} из 4`, level(s.mass < 55, s.mass < 80));
+    set('pzr', `${Math.round(s.pzr)} %`, s.porv ? 'клапан открыт' : 'норма 55');
+    set('sg', `${Math.round(s.sg)} %`, `пар ${s.p2.toFixed(1)} МПа`, level(s.sg < 25, s.sg < 45));
+    set('cont', `${Math.round(s.contP)} кПа`, `фон ${Math.round(s.rad)} мкР/ч`, level(s.contP > 380, s.contP > 160));
+    set('dmg', `${Math.round(s.damage)} %`, `водород ${s.h2.toFixed(1)}`, level(s.damage > 30, s.damage > 0));
+  },
+  lampsRender(s, lamp) {
+    lamp('lm-norm', !s.az && s.p > 600 && !s.leak && s.damage === 0, 'green');
+    lamp('lm-grid', s.pElec > 10, 'green');
+    lamp('lm-leak', s.leak > 0, 'red');
+    lamp('lm-press', s.p1 > 17 || s.p1 < 15, 'amber');
+    lamp('lm-boil', s.thot > tsat(s.p1) - 3, 'red');
+    lamp('lm-sg', s.sg < 35, 'amber');
+    lamp('lm-az', s.az, 'red');
+  }
+};
+
+const $ = id => document.getElementById(id);
+const ui = { speed: 1, prev: new Set(), open: null, tut: -1, dragging: null, toastTimer: 0 };
+const fmtTime = s => { const x = Math.floor(s), f = n => String(n).padStart(2, '0'); return `${f(Math.floor(x / 3600))}:${f(Math.floor(x % 3600 / 60))}:${f(x % 60)}`; };
+const rub = v => Math.round(v).toLocaleString('ru-RU');
+const text = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
+
+function addLog(t, type = 'info', code) {
+  const d = document.createElement('div');
+  d.className = 'log-item';
+  d.innerHTML = `<span class="log-t">[${fmtTime(sim.time)}]</span> <span class="log-${type}">${t}</span>` + (code ? ' <span class="log-q">❔ что делать</span>' : '');
+  if (code) { d.classList.add('clickable'); d.onclick = () => showHelp(code); }
+  $('log-box').prepend(d);
+  while ($('log-box').children.length > 40) $('log-box').lastChild.remove();
+}
+const helpHTML = k => `<div class="why">${HELP[k].why}</div><b>Что делать:</b><ol>${HELP[k].todo.map(x => `<li>${x}</li>`).join('')}</ol>`;
+function openModal(title, html) { $('help-title').textContent = title; $('help-body').innerHTML = html; $('modal-help').classList.add('show'); }
+const showHelp = k => openModal(HELP[k].t, helpHTML(k));
+
+function toast(k) {
+  const t = $('toast');
+  t.className = `toast show ${HELP[k].sev}`;
+  t.innerHTML = `<b>⚠ ${HELP[k].t}</b><div>${HELP[k].todo[0]}</div><u>Подробнее</u>`;
+  t.onclick = () => { showHelp(k); t.classList.remove('show'); };
+  clearTimeout(ui.toastTimer);
+  ui.toastTimer = setTimeout(() => t.classList.remove('show'), 8000);
+}
+function renderAdvisor() {
+  const list = activeAlarms().sort((a, b) => (HELP[b].sev === 'crit') - (HELP[a].sev === 'crit'));
+  const fresh = list.filter(k => !ui.prev.has(k));
+  if (fresh.length && !sim.gameOver) {
+    const top = fresh.find(k => HELP[k].sev === 'crit') || fresh[0];
+    toast(top);
+    if (HELP[top].sev === 'crit') { sfx.warn(); if (sim.diff === 'easy' && ui.speed > 1) setSpeed(1); }
+  }
+  ui.prev = new Set(list);
+  const box = $('advisor'), key = list.join() + '|' + ui.open;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  if (!list.length) { box.innerHTML = '<div class="ok-msg">✔ Всё в норме. Замечаний нет.</div>'; return; }
+  box.innerHTML = '';
+  list.forEach((k, i) => {
+    const d = document.createElement('div'), open = ui.open === k || (ui.open === null && i === 0);
+    d.className = `adv ${HELP[k].sev}`;
+    d.innerHTML = `<div class="adv-t">${open ? '▾' : '▸'} ${HELP[k].t}</div>${open ? helpHTML(k) : ''}`;
+    d.firstChild.onclick = () => { ui.open = open ? '' : k; box.dataset.key = ''; renderAdvisor(); };
+    box.appendChild(d);
+  });
+}
+
+function showStep() {
+  document.querySelectorAll('.hl').forEach(e => e.classList.remove('hl'));
+  const card = $('tut');
+  if (ui.tut < 0) return card.classList.remove('show');
+  const s = TUTORIAL[ui.tut], lastStep = ui.tut === TUTORIAL.length - 1;
+  card.classList.add('show');
+  text('tut-step', `Обучение: шаг ${ui.tut + 1} из ${TUTORIAL.length}`);
+  text('tut-title', s.t);
+  text('tut-text', s.x);
+  text('tut-next', lastStep ? 'Закончить' : s.ok ? 'Пропустить шаг' : 'Начать ▶');
+  if (s.tab) openTab(s.tab);
+  if (s.el) $(s.el).classList.add('hl');
+}
+const nextStep = () => { ui.tut = ui.tut >= TUTORIAL.length - 1 ? -1 : ui.tut + 1; showStep(); };
+
+function setSpeed(v) { ui.speed = v; document.querySelectorAll('.spd').forEach(b => b.classList.toggle('btn-on', +b.dataset.v === v)); }
+function openTab(id) {
+  document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x.dataset.tab === id));
+  document.querySelectorAll('.tab-pane').forEach(x => x.classList.toggle('active', x.id === 't-' + id));
+}
+
+function renderUI() {
+  wallet.sync();
+  const s = sim;
+  const set = (k, v, sub, color) => { text('v-' + k, v); text('s-' + k, sub); $('v-' + k).style.color = color || 'var(--green)'; };
+  const level = (bad, warn) => bad ? 'var(--red)' : warn ? 'var(--amber)' : 'var(--green)';
+  text('clock-txt', fmtTime(s.time));
+  text('money-txt', `Бюджет: ${rub(s.money)} ₽ (${s.incomeRate >= 0 ? '+' : ''}${Math.round(s.incomeRate > 0 ? s.incomeRate * wallet.bonus() : s.incomeRate)} ₽/с)`);
+  CFG.metricsRender(s, set, level);
+  PANEL.forEach(([, , items]) => items.forEach(it => {
+    const [type, key] = it;
+    if (type === 'sw') { const e = $('c-' + key); e.classList.toggle('on', s[key]); }
+    if (type === 'sl') {
+      const [, , , , , step, unit, fact] = it, dec = step < 0.1 ? 2 : step < 1 ? 1 : 0;
+      if (ui.dragging !== 'r-' + key) $('r-' + key).value = s[key];
+      text('l-' + key, `${s[key].toFixed(dec)} ${unit}` + (fact ? ` • факт ${s[fact].toFixed(dec || 0)}` : ''));
+    }
+  }));
+
+  const lamp = (id, on, cls) => { $(id).className = on ? `lamp ${cls}` : 'lamp'; };
+  CFG.lampsRender(s, lamp);
+  drawChart();
+  renderAdvisor();
+  if (ui.tut >= 0 && TUTORIAL[ui.tut].ok && TUTORIAL[ui.tut].ok()) { sfx.coin(); nextStep(); }
+}
+
+function drawChart() {
+  const c = $('skala-canvas'), g = c.getContext('2d'), w = c.width, h = c.height;
+  g.clearRect(0, 0, w, h);
+  CFG.chart.forEach(([k, col, max]) => {
+    g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
+    sim.history.forEach((p, i) => { const x = i / 119 * w, y = h - Math.min(1, p[k] / max) * (h - 8) - 4; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+  });
+}
+
+function loadScenario() {
+  const sc = $('sel-scen').value;
+  if (sc === 'cold') $('sel-diff').value = 'easy';
+  closeCinema();
+  applyMods();
+  newSim(sc, $('sel-diff').value);
+  wallet.attach();
+  $('toast').classList.remove('show');
+  $('log-box').innerHTML = ''; $('advisor').dataset.key = '';
+  ui.prev = new Set(); ui.open = null;
+  ui.tut = sc === 'cold' ? 0 : -1;
+  setSpeed(1); openTab(CFG.startTab(sc));
+  showStep();
+  view.setRoom('all');
+  addLog(CFG.messages[sc][0], CFG.messages[sc][1]);
+  renderUI();
+}
+
+// ---------- Кино и что делать после аварии ----------
+let lastFail = null;
+function playCinema(kind) {
+  lastFail = kind;
+  $('modal-go').classList.remove('show'); $('toast').classList.remove('show');
+  sfx.siren();
+  if (!view.explode) return setTimeout(showAftermath, 1800);
+  $('three-wrap').classList.add('cinema'); document.body.classList.add('in-cinema');
+  $('cine').className = 'on'; $('cine-skip').textContent = 'Пропустить ⏭'; $('cine-skip').onclick = () => view.skip(); $('cine-text').textContent = '';
+  view.explode(kind, {
+    caption: t => { $('cine-text').textContent = t; },
+    flash: () => { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); },
+    boom: () => sfx.boom(),
+    done: showAftermath
+  });
+}
+function showAftermath() {
+  if (!sim.gameOver) return;
+  const [t, why, todo] = FAIL[lastFail];
+  if (view.lookAround) view.lookAround();
+  $('cine').className = '';
+  $('go-title').textContent = t;
+  $('go-desc').innerHTML = `<b>Почему:</b> ${why}<br><br><b>Как избежать:</b> ${todo}`;
+  $('go-stat').textContent = `Время: ${fmtTime(sim.time)} | Бюджет: ${rub(HUB.money)} ₽` + (HUB.mode === 'career' ? ' (ликвидация аварии: −40 000 ₽)' : '');
+  $('modal-go').classList.add('show');
+}
+function closeCinema() {
+  $('three-wrap').classList.remove('cinema'); document.body.classList.remove('in-cinema');
+  $('cine').className = ''; $('modal-go').classList.remove('show');
+}
+
+function build() {
+  $('metrics').innerHTML = METRICS.map(([k, t]) => `<div class="m-card"><span class="m-title">${t}</span><span class="m-val" id="v-${k}"></span><span class="m-sub" id="s-${k}"></span></div>`).join('');
+  $('tabs').innerHTML = PANEL.map(([id, name]) => `<button class="tab-btn" data-tab="${id}">${name}</button>`).join('');
+  $('panes').innerHTML = PANEL.map(([id, , items]) => `<div class="tab-pane" id="t-${id}"><div class="ctrl-box">${items.map(it => {
+    const [type, key, label, min, max, step] = it;
+    if (type === 'sw') return `<button class="sw-btn" id="c-${key}"><div class="led"></div><span>${label}</span></button>`;
+    if (type === 'btn') return `<button class="btn" id="c-${key}">${label}</button>`;
+    return `<div class="rod-row" id="c-${key}"><div class="rod-top"><span>${label}</span><strong id="l-${key}" style="color:var(--amber)"></strong></div><input type="range" id="r-${key}" min="${min}" max="${max}" step="${step}"></div>`;
+  }).join('')}</div></div>`).join('');
+
+  const act = fn => () => { if (!sim.gameOver) { fn(); renderUI(); } };
+  PANEL.forEach(([, , items]) => items.forEach(([type, key]) => {
+    if (type === 'sw') $('c-' + key).onclick = act(() => { sfx.click(); sim[key] = !sim[key]; });
+    if (type === 'btn') $('c-' + key).onclick = act(() => { sfx.click(); BUTTONS[key](); });
+    if (type === 'sl') {
+      const e = $('r-' + key);
+      e.oninput = act(() => { if (CFG.allow(key, +e.value)) sim[key] = +e.value; });
+      e.addEventListener('pointerdown', () => { ui.dragging = e.id; });
+    }
+  }));
+  window.addEventListener('pointerup', () => { ui.dragging = null; });
+  window.addEventListener('pointercancel', () => { ui.dragging = null; });
+
+  logHook = addLog;
+  soundHook = n => sfx[n] && sfx[n]();
+  failHook = kind => {
+    ui.tut = -1; showStep();
+    addLog('АВАРИЯ: ' + FAIL[kind][0], 'crit');
+    if (HUB.mode === 'career') { wallet.sync(); HUB.money = Math.max(0, HUB.money - 40000); wallet.attach(); HUB.save(); }
+    playCinema(kind);
+  };
+  $('go-replay').onclick = () => playCinema(lastFail);
+  $('go-menu').onclick = () => { if (HUB.exit) HUB.exit(); else loadScenario(); };
+  $('btn-shop').onclick = openShop;
+  $('btn-spi').onclick = act(() => CFG.emergency());
+  $('btn-fault').onclick = act(() => { sfx.click(); if (HUB.cheats.noFaults) return addLog('Отказы отключены в админ-панели.'); FAULTS.map(f => [Math.random(), f]).sort((a, b) => a[0] - b[0]).some(x => x[1]()); });
+  $('btn-sound').onclick = e => { const v = sfx.toggle(); e.target.textContent = v ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ'; e.target.className = v ? 'btn btn-on' : 'btn'; };
+  document.querySelectorAll('.spd').forEach(b => { b.onclick = () => setSpeed(+b.dataset.v); });
+  document.querySelectorAll('.room-btn').forEach(b => { b.onclick = () => view.setRoom(b.dataset.room); });
+  document.querySelectorAll('.tab-btn').forEach(b => { b.onclick = () => openTab(b.dataset.tab); });
+  $('sel-scen').onchange = loadScenario;
+  $('sel-diff').onchange = () => { sim.diff = $('sel-diff').value; addLog(`Уровень: ${DIFF[sim.diff].name}.`); };
+  $('btn-rst').onclick = $('btn-restart').onclick = loadScenario;
+  $('btn-help').onclick = () => openModal('Справочник: проблемы и решения', Object.keys(HELP).map(k => `<details><summary>${HELP[k].t}</summary>${helpHTML(k)}</details>`).join(''));
+  $('help-close').onclick = () => $('modal-help').classList.remove('show');
+  $('btn-tut').onclick = () => { $('sel-scen').value = 'cold'; loadScenario(); };
+  $('tut-next').onclick = nextStep;
+  $('tut-close').onclick = () => { ui.tut = -1; showStep(); };
+  $('tut-min').onclick = () => $('tut').classList.toggle('min');
+}
+
+newSim(CFG.first, 'easy');
+wallet.attach();
+build();
+view.init();
+loadScenario();
+setInterval(() => {
+  for (let i = 0; i < ui.speed; i++) stepPhysics(0.2);
+  CFG.hum();
+  renderUI();
+}, 200);
+
+</script></body></html>

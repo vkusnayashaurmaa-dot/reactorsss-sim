@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Симулятор реакторов</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#080c0e;color:#dce6e2;font-family:Consolas,'Courier New',monospace}
+button,input,select{font:inherit;color:inherit}
+.screen{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:28px 14px;background:radial-gradient(circle at 50% 20%,#15252a,#080c0e 65%)}
+h1{font-size:clamp(1.3rem,4vw,2.1rem);letter-spacing:2px;text-align:center}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.pill{background:#141d1f;border:1px solid #3a4c48;border-radius:6px;padding:7px 14px;cursor:pointer}
+.pill.on{border-color:#22ff88;color:#22ff88;background:#11261e}
+#money{color:#facc15;border-color:#facc15;cursor:default;font-weight:bold}
+.note{font-size:.75rem;color:#7f948d;text-align:center;max-width:640px;line-height:1.5}
+.cards{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;max-width:1300px;width:100%}
+.card{width:290px;background:#121a1b;border:2px solid #31433f;border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:11px;text-align:left;cursor:pointer;transition:.18s}
+.card:hover:not(:disabled),.card:focus-visible{transform:translateY(-5px);border-color:var(--c);box-shadow:0 8px 30px rgba(0,0,0,.6),0 0 18px var(--c)}
+.card:disabled{opacity:.5;cursor:default}
+.card svg{width:100%;height:120px}
+.card b{font-size:1.1rem;color:var(--c)}
+.card span{font-size:.79rem;line-height:1.5;color:#a9bbb5}
+.card .go{font-weight:bold;color:var(--c);margin-top:auto}
+.hide{display:none!important}
+#game{position:fixed;inset:0;display:flex;flex-direction:column;background:#080c0e}
+#bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:5px 10px;background:#05080a;border-bottom:1px solid #2b3a37;font-size:.75rem}
+#bar button,#bar select{background:#1c2826;border:1px solid #4a5e58;border-radius:4px;padding:4px 10px;cursor:pointer}
+iframe{flex:1;border:0;width:100%}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:14px;z-index:20}
+.box{background:#141d1f;border:2px solid #38bdf8;border-radius:10px;padding:16px;width:100%;max-width:520px;max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px;font-size:.84rem}
+.up{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid #2c3b39;padding:7px 0}
+.up small{color:#8ba09a;display:block;line-height:1.4}
+.up button{background:#22302c;border:1px solid #facc15;color:#facc15;border-radius:5px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+.up button:disabled{opacity:.4;cursor:default}
+/* незаметная строка для пароля в углу */
+#secret{position:fixed;right:4px;bottom:4px;width:54px;background:transparent;border:1px solid transparent;border-radius:4px;padding:2px 4px;font-size:.7rem;opacity:.12}
+#secret:focus{opacity:1;border-color:#4a5e58;background:#10181a;outline:none}
+</style></head><body>
+
+<main id="menu" class="screen">
+  <h1>⚛ СИМУЛЯТОР РЕАКТОРОВ</h1>
+  <div class="row">
+    <button class="pill" data-mode="career">🏗 Карьера</button>
+    <button class="pill" data-mode="sandbox">🔓 Всё открыто</button>
+    <span class="pill" id="money"></span>
+    <button class="pill" id="shop-btn">🛠 Прокачка</button>
+    <button class="pill hide" id="admin-btn" style="border-color:#f472b6;color:#f472b6">⚙ Админ</button>
+  </div>
+  <div class="note" id="mode-note"></div>
+  <div class="cards" id="cards"></div>
+  <div class="note">Бонус к доходу за сложность: обучение ×1 • лёгкая ×1,25 • средняя ×1,6 • сложная ×2,5. Сложность выбирается внутри реактора.</div>
+</main>
+
+<main id="steam" class="screen hide">
+  <h1>♨ ПАРОВЫЕ МАШИНЫ</h1>
+  <div class="cards" id="steam-cards"></div>
+  <button class="pill" id="steam-back">← В главное меню</button>
+</main>
+
+<div id="game" class="hide">
+  <div id="bar"><button id="back">← Меню</button><span id="name"></span>
+    <span class="hide" id="test">Админ: <select id="crash-kind"><option value="runaway">разгон</option><option value="dryout">осушение</option><option value="burst">разрыв барабанов</option><option value="melt">расплавление</option></select> <button id="crash">💥 Показать аварию</button></span>
+  </div>
+</div>
+
+<div class="modal hide" id="modal"><div class="box"><h2 id="m-title"></h2><div id="m-body"></div><button class="pill" id="m-close">Закрыть</button></div></div>
+<input id="secret" type="password" inputmode="numeric" autocomplete="off" aria-label="Служебный код" placeholder="•••">
+
+<script type="application/json" id="src-rbmk">__rbmk__</script>
+<script type="application/json" id="src-vver">__vver__</script>
+<script type="application/json" id="src-tok">__tok__</script>
+<script type="application/json" id="src-loco">__loco__</script>
+<script>
+const UPGRADES = {
+  rbmk: { title: 'РБМК-1000', list: [
+    ['eff', 'Новые лопатки турбин', '+10% дохода за уровень', [60000, 150000, 350000]],
+    ['pumps', 'Мощные ГЦН', '+7% расхода воды: меньше пара в каналах', [80000, 200000]],
+    ['servo', 'Новые приводы СУЗ', 'Износ −25%, скорость стержней +10% за уровень', [40000, 90000, 180000]],
+    ['tips', 'Модернизация стержней', 'Как после Чернобыля: слабее концевой эффект, быстрее АЗ-5', [120000, 300000]],
+    ['rrcomp', 'Умный АРМ', 'Сам подстраивает стержни РР', [70000]],
+    ['repair', 'Своя ремонтная бригада', 'Ремонт дешевле на 25% за уровень', [50000, 120000]]] },
+  vver: { title: 'ВВЭР-1200', list: [
+    ['eff', 'Турбина с высоким КПД', '+10% дохода за уровень', [80000, 200000, 450000]],
+    ['sg', 'Новые парогенераторы', '+10% теплосъёма за уровень', [100000, 250000]],
+    ['eccs', 'Усиленная САОЗ', 'Аварийный залив быстрее восполняет воду', [90000, 220000]],
+    ['drives', 'Быстрые приводы СУЗ', 'Стержни движутся быстрее', [60000, 140000]],
+    ['repair', 'Своя ремонтная бригада', 'Ремонт дешевле на 25% за уровень', [60000, 150000]]] },
+  tok: { title: 'Токамак', list: [
+    ['eff', 'Бланкет нового поколения', '+10% дохода за уровень', [120000, 300000, 700000]],
+    ['nbi', 'Мощные инжекторы NBI', '+10% мощности пучков за уровень', [150000, 350000]],
+    ['cryo', 'Новый криозавод', 'Меньше расход, магниты греются медленнее', [100000, 250000]],
+    ['divertor', 'Улучшенный дивертор', 'Выдерживает на 2 МВт/м² больше за уровень', [130000, 320000]],
+    ['solenoid', 'Большой соленоид', 'Разряд длится дольше', [110000, 260000]],
+    ['repair', 'Роботы-ремонтники', 'Ремонт дешевле на 25% за уровень', [80000, 200000]]] }
+};
+UPGRADES.loco = { title: 'Паровоз', list: [
+    ['eff', 'Выгодные контракты', '+10% к оплате рейса за уровень', [40000, 100000, 250000]],
+    ['boiler', 'Пароперегреватель', 'Котёл даёт на 18% больше пара за уровень', [50000, 130000]],
+    ['stoker', 'Механический углеподатчик', 'Сам подкидывает уголь, когда топка пустеет', [90000]],
+    ['inj', 'Мощный инжектор', 'Быстрее доливает воду и меньше роняет давление', [30000, 70000]],
+    ['brakes', 'Воздушные тормоза', 'Тормозной путь короче', [45000, 100000]]] };
+const REACTORS = [
+  { id: 'steam', name: 'Паровые машины', c: '#f59e0b', price: 0, text: 'Целый раздел: поршневые машины, разные паровые турбины и котлы.', go: 'Открыть раздел ▶',
+    svg: '<circle cx="62" cy="68" r="38" fill="none" stroke="#f59e0b" stroke-width="7"/><path d="M62 30V106M24 68H100M35 41L89 95M89 41L35 95" stroke="#8a6a2a" stroke-width="3"/><rect x="118" y="55" width="66" height="30" rx="6" fill="#6b7280"/><path d="M62 68L122 70" stroke="#dce6e2" stroke-width="5"/><g fill="#cbd5e1" opacity=".6"><circle cx="160" cy="38" r="12"/><circle cx="174" cy="24" r="9"/></g>' },
+  { id: 'rbmk', name: 'РБМК-1000', c: '#22ff88', price: 0, text: 'Канальный реактор на графите. Стержни, ксеноновая яма, синхронизация с сетью. Аварии с кинематографом.',
+    svg: '<circle cx="100" cy="60" r="52" fill="#0d2a1e" stroke="#3b4a45" stroke-width="7"/><g id="cells" fill="#22c55e"></g>' },
+  { id: 'vver', name: 'ВВЭР-1200', c: '#38bdf8', price: 250000, text: 'Водо-водяной под давлением: корпус, четыре петли, парогенераторы, борная кислота и гермооболочка.',
+    svg: '<path d="M55 112V55a45 45 0 0 1 90 0V112Z" fill="#1b2b36" stroke="#8aa0ae" stroke-width="5"/><rect x="86" y="52" width="28" height="52" rx="13" fill="#38bdf8"/><g fill="#94a3b8"><rect x="62" y="58" width="15" height="42" rx="7"/><rect x="123" y="58" width="15" height="42" rx="7"/></g><path d="M77 90H86M114 90H123" stroke="#f97316" stroke-width="6"/>' },
+  { id: 'tok', name: 'Токамак (термояд)', c: '#a78bfa', price: 600000, text: 'Плазма в 100 миллионов градусов в магнитной ловушке. Нагрев, пределы устойчивости, срывы.',
+    svg: '<ellipse cx="100" cy="60" rx="78" ry="38" fill="none" stroke="#5a6675" stroke-width="26"/><ellipse cx="100" cy="60" rx="78" ry="38" fill="none" stroke="#a78bfa" stroke-width="11"/><g stroke="#c77b30" stroke-width="5" fill="none"><ellipse cx="22" cy="60" rx="12" ry="30"/><ellipse cx="178" cy="60" rx="12" ry="30"/></g><rect x="90" y="30" width="20" height="50" rx="4" fill="#8a949e"/>' }
+];
+const STEAM = [
+  ['Паровоз', 'Води поезд: топи котёл, следи за водой, буксуй, тормози у платформы и не взорвись.', 'loco'],
+  ['Паровая машина Ньюкомена', 'Атмосферная машина для откачки воды из шахт, 1712 год.'],
+  ['Машина Уатта', 'Отдельный конденсатор и маховик: двигатель промышленной революции.'],
+  ['Турбина Лаваля', 'Активная одноступенчатая турбина на огромных оборотах.'],
+  ['Турбина Парсонса', 'Реактивная многоступенчатая: предок турбин на электростанциях.'],
+  ['ТЭЦ с паровым котлом', 'Котёл, пароперегреватель, турбина и градирня целиком.']
+];
+
+const rub = v => Math.round(v).toLocaleString('ru-RU');
+const $ = id => document.getElementById(id);
+const fresh = () => ({ mode: 'career', money: 100000, unlocked: {}, up: { rbmk: {}, vver: {}, tok: {}, loco: {} }, sandboxMoney: 1000000, admin: false, cheats: { noBoom: false, noFaults: false } });
+let data = fresh();
+try { const s = JSON.parse(localStorage.getItem('reactor-save-v1')); if (s) data = Object.assign(fresh(), s); data.up = Object.assign(fresh().up, data.up); } catch (e) { /* без сохранения */ }
+
+window.HUB = {
+  BONUS: { easy: 1, light: 1.25, normal: 1.6, real: 2.5 },
+  get mode() { return data.mode; },
+  get cheats() { return data.cheats; },
+  get money() { return data.mode === 'sandbox' ? data.sandboxMoney : data.money; },
+  set money(v) { if (data.mode === 'sandbox') data.sandboxMoney = v; else data.money = v; },
+  max(r, id) { const u = UPGRADES[r].list.find(x => x[0] === id); return u ? u[3].length : 0; },
+  level(r, id) { return data.mode === 'sandbox' ? this.max(r, id) : (data.up[r][id] || 0); },
+  buy(r, id) {
+    const u = UPGRADES[r].list.find(x => x[0] === id), lv = this.level(r, id);
+    if (data.mode === 'sandbox' || !u || lv >= u[3].length || data.money < u[3][lv]) return false;
+    data.money -= u[3][lv];
+    data.up[r][id] = lv + 1;
+    this.save();
+    return true;
+  },
+  shop(r) {
+    return `<div style="margin-bottom:6px">Бюджет: <b style="color:#facc15">${rub(this.money)} ₽</b>${data.mode === 'sandbox' ? ' • режим «всё открыто»: улучшения уже установлены' : ''}</div>` +
+      UPGRADES[r].list.map(([id, name, text, costs]) => {
+        const lv = this.level(r, id), full = lv >= costs.length;
+        return `<div class="up" style="display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #2c3b39;padding:7px 0"><div><b>${name}</b> ${'●'.repeat(lv)}${'○'.repeat(costs.length - lv)}<small style="display:block;color:#8ba09a">${text}</small></div>` +
+          `<button class="btn" data-buy="${id}" ${full || this.money < costs[lv] ? 'disabled' : ''} style="white-space:nowrap">${full ? 'макс.' : rub(costs[lv]) + ' ₽'}</button></div>`;
+      }).join('');
+  },
+  save() { try { localStorage.setItem('reactor-save-v1', JSON.stringify(data)); } catch (e) { /* без сохранения */ } }
+};
+setInterval(() => { HUB.save(); }, 3000);
+window.addEventListener('pagehide', () => HUB.save());
+
+const isOpen = r => !r.price || data.mode === 'sandbox' || data.unlocked[r.id];
+let current = null;
+
+function render() {
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === data.mode));
+  $('money').textContent = rub(HUB.money) + ' ₽';
+  $('mode-note').textContent = data.mode === 'career'
+    ? 'Карьера: зарабатывай на выработке, покупай улучшения и открывай новые реакторы. Прогресс сохраняется.'
+    : 'Всё открыто: все реакторы и улучшения сразу. Деньги этого режима не переносятся в карьеру.';
+  $('admin-btn').classList.toggle('hide', !data.admin);
+  $('cards').innerHTML = REACTORS.map(r => `<button class="card" style="--c:${r.c}" data-r="${r.id}"><svg viewBox="0 0 200 120" aria-hidden="true">${r.svg}</svg><b>${r.name}</b><span>${r.text}</span>` +
+    `<span class="go">${isOpen(r) ? (r.go || 'Играть ▶') : '🔒 Открыть за ' + rub(r.price) + ' ₽'}</span></button>`).join('');
+  const cells = $('cells');
+  for (let y = -3; y <= 3; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y * 1.6 <= 17) {
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', 100 + x * 10); c.setAttribute('cy', 60 + y * 11); c.setAttribute('r', 3.6);
+    if ((x * 5 + y * 3 + 40) % 7 === 0) c.setAttribute('fill', '#f1f5f9');
+    cells.appendChild(c);
+  }
+  document.querySelectorAll('.card[data-r]').forEach(b => { b.onclick = () => pick(REACTORS.find(r => r.id === b.dataset.r)); });
+}
+
+function launch(r) {
+  current = r.id;
+  const f = document.createElement('iframe');
+  f.title = r.name;
+  f.srcdoc = JSON.parse($('src-' + r.id).textContent);
+  $('game').appendChild(f);
+  $('name').textContent = r.name;
+  $('test').classList.toggle('hide', !(data.admin && r.id === 'rbmk'));
+  $('menu').classList.add('hide');
+  $('steam').classList.add('hide');
+  $('game').classList.remove('hide');
+}
+
+function pick(r) {
+  if (r.id === 'steam') { $('menu').classList.add('hide'); $('steam').classList.remove('hide'); return; }
+  if (!isOpen(r)) {
+    if (data.money < r.price) return alert(`Не хватает ${rub(r.price - data.money)} ₽. Заработай на открытых реакторах.`);
+    if (!confirm(`Открыть «${r.name}» за ${rub(r.price)} ₽?`)) return;
+    data.money -= r.price;
+    data.unlocked[r.id] = true;
+    HUB.save();
+    return render();
+  }
+  launch(r);
+}
+window.HUB.exit = () => {
+  const f = $('game').querySelector('iframe');
+  if (f) f.remove();
+  current = null;
+  $('game').classList.add('hide');
+  $('menu').classList.remove('hide');
+  HUB.save();
+  render();
+};
+$('back').onclick = () => { if (confirm('Выйти в меню? Смена закончится, деньги и улучшения сохранятся.')) HUB.exit(); };
+$('crash').onclick = () => { const w = $('game').querySelector('iframe').contentWindow; if (w.adminCrash) w.adminCrash($('crash-kind').value); };
+
+function modal(title, html) { $('m-title').textContent = title; $('m-body').innerHTML = html; $('modal').classList.remove('hide'); }
+$('m-close').onclick = () => { $('modal').classList.add('hide'); render(); };
+
+function shop(r = 'rbmk') {
+  modal('🛠 Прокачка', `<div class="row" style="margin-bottom:8px">${Object.keys(UPGRADES).map(k => `<button class="pill ${k === r ? 'on' : ''}" data-tab="${k}">${UPGRADES[k].title}</button>`).join('')}</div>` + HUB.shop(r));
+  $('m-body').querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => shop(b.dataset.tab); });
+  $('m-body').querySelectorAll('[data-buy]').forEach(b => { b.className = 'pill'; b.onclick = () => { if (HUB.buy(r, b.dataset.buy)) { shop(r); render(); } }; });
+}
+$('shop-btn').onclick = () => shop();
+
+function admin() {
+  const btn = (id, t) => `<button class="pill" data-a="${id}">${t}</button>`;
+  const tog = (id, t) => `<button class="pill ${data.cheats[id] ? 'on' : ''}" data-t="${id}">${data.cheats[id] ? '✔' : '✖'} ${t}</button>`;
+  modal('⚙ Админ-панель', `<p>Бюджет: <b style="color:#facc15">${rub(HUB.money)} ₽</b></p>
+    <div class="row">${btn('100k', '+100 000 ₽')}${btn('1m', '+1 000 000 ₽')}${btn('zero', 'Обнулить деньги')}</div>
+    <p class="row"><input id="a-sum" type="number" placeholder="своя сумма" style="width:150px;background:#0e1416;border:1px solid #4a5e58;border-radius:5px;padding:6px">${btn('set', 'Выдать эту сумму')}</p>
+    <div class="row">${tog('noBoom', 'Без взрывов')}${tog('noFaults', 'Без отказов')}</div>
+    <div class="row">${btn('unlock', 'Открыть реакторы')}${btn('max', 'Вся прокачка')}${btn('reset', 'Сбросить прогресс')}${btn('off', 'Выйти из админки')}</div>
+    <p class="note">Кнопка «Показать аварию» появляется сверху, когда открыт РБМК.</p>`);
+  const acts = {
+    '100k': () => { HUB.money += 100000; }, '1m': () => { HUB.money += 1000000; }, zero: () => { HUB.money = 0; },
+    set: () => { HUB.money += Number($('a-sum').value) || 0; },
+    unlock: () => { data.unlocked = { vver: true, tok: true }; },
+    max: () => { Object.keys(UPGRADES).forEach(r => UPGRADES[r].list.forEach(u => { data.up[r][u[0]] = u[3].length; })); },
+    reset: () => { if (confirm('Стереть весь прогресс карьеры?')) data = Object.assign(fresh(), { admin: true }); },
+    off: () => { data.admin = false; data.cheats = { noBoom: false, noFaults: false }; }
+  };
+  $('m-body').querySelectorAll('[data-a]').forEach(b => { b.onclick = () => { acts[b.dataset.a](); HUB.save(); render(); if (data.admin) admin(); else $('modal').classList.add('hide'); }; });
+  $('m-body').querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { data.cheats[b.dataset.t] = !data.cheats[b.dataset.t]; HUB.save(); admin(); }; });
+}
+$('admin-btn').onclick = admin;
+// защита простая: в коде лежит не сам пароль, а его свёртка
+const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+$('secret').addEventListener('input', e => {
+  if (e.target.value.length >= 4 && hash(e.target.value) === 8003881) {
+    e.target.value = '';
+    e.target.blur();
+    data.admin = true;
+    HUB.save();
+    render();
+    admin();
+  }
+});
+
+document.querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => { data.mode = b.dataset.mode; HUB.save(); render(); }; });
+$('steam-cards').innerHTML = STEAM.map(([n, t, id]) => `<button class="card" style="--c:#f59e0b" ${id ? `data-steam="${id}"` : 'disabled'}><b>${n}</b><span>${t}</span><span class="go">${id ? 'Играть ▶' : 'Скоро будет'}</span></button>`).join('');
+document.querySelectorAll('[data-steam]').forEach(b => { b.onclick = () => launch({ id: b.dataset.steam, name: 'Паровоз' }); });
+$('steam-back').onclick = () => { $('steam').classList.add('hide'); $('menu').classList.remove('hide'); };
+render();
+</script>
+</body></html>

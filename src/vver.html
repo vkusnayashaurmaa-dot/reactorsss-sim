@@ -515,6 +515,7 @@ function newSim(scenario, diff) {
     az: false, leak: 0, blackout: 0, feedFault: false, porv: false, h2: 0, contP: 100, damage: 0, rad: 12,
     pElec: 1200, history: [], histT: 0, locaAt: -1, flow: 1, ga: 25
   };
+  sim.warm = scenario !== 'cold';
   if (scenario === 'cold') Object.assign(sim, {
     rodSet: 100, rod: 100, boronSet: 8, boron: 8, p: 30, decay: 2, xe: 0, tavg: 286, tfuel: 286, p1: 14.5, autoPress: false,
     flow: 0.15, pumps: [false, false, false, false], turbineOn: false, rpm: 0, loadSet: 0, feedOn: false, pElec: 0
@@ -564,8 +565,9 @@ function stepPhysics(dt) {
   sim.rho = EXCESS - sim.rod * 0.045 - sim.boron - (sim.tavg - 314) * 0.05 - (sim.tfuel - 914) * 0.002 - (sim.xe - 1) * 0.6 - (sim.az ? 3 : 0);
   sim.rate = clamp(sim.rho * d.kr, -0.15, 0.12);
   sim.p = Math.max(3, sim.p * Math.exp(sim.rate * dt));
-  const decayT = Math.max(0.065 * sim.p, sim.scenario === 'cold' && sim.money <= 100000 ? 2 : 55) * d.decay;
+  const decayT = Math.max(0.065 * sim.p, sim.warm ? 55 : 2) * d.decay;
   sim.decay += (decayT - sim.decay) * Math.min(1, dt / (decayT > sim.decay ? 40 : 500));
+  if (sim.p > 300) sim.warm = true;
   sim.pth = sim.p * 0.935 + sim.decay;
   sim.xe = Math.max(0, sim.xe + (sim.p / 3200 - sim.xe) * 0.004 * dt);
 
@@ -1486,8 +1488,8 @@ const HUB = (() => {
 
 const wallet = {
   last: 0,
-  bonus() { return HUB.BONUS[sim.diff] * (1 + 0.1 * HUB.level(REACTOR, 'eff')); },
-  attach() { sim.money = this.last = HUB.money; applyMods(); },
+  bonus() { sim.payK = Math.min(sim.payK || Infinity, HUB.BONUS[sim.diff]); return sim.payK * (1 + 0.1 * HUB.level(REACTOR, 'eff')); },
+  attach() { sim.money = this.last = HUB.money; this.bonus(); applyMods(); },
   sync() {
     let d = sim.money - this.last;
     if (d > 0) d *= this.bonus(); // бонус действует только на доход
@@ -1546,12 +1548,13 @@ const BUTTONS = {
     addLog(on ? 'ГЦН включены.' : 'ГЦН отключены.', on ? 'info' : 'warn');
   },
   repair: () => {
-    if (!sim.leak && !sim.feedFault && !sim.faulted.some(Boolean) && !sim.damage) return addLog('Всё исправно.');
+    const coreFix = sim.damage > 0 && sim.az && sim.tfuel < 500;
+    if (!sim.leak && !sim.feedFault && !sim.faulted.some(Boolean) && !coreFix) return addLog(sim.damage ? 'Твэлы меняют только после АЗ, когда топливо остынет ниже 500 °C.' : 'Всё исправно.', sim.damage ? 'warn' : 'info');
     if (sim.money < price(30000)) return addLog('Не хватает денег на ремонт.', 'warn', 'noMoney');
     sim.money -= price(30000);
     sim.leak = 0; sim.feedFault = false; sim.faulted.fill(false); sfx.coin();
-    if (sim.az && sim.tfuel < 500) sim.damage = 0;
-    addLog('Течь и оборудование отремонтированы.');
+    if (coreFix) sim.damage = 0;
+    addLog('Ремонт выполнен.');
   }
 };
 const FAULTS = [
@@ -1763,7 +1766,7 @@ function build() {
 
   const act = fn => () => { if (!sim.gameOver) { fn(); renderUI(); } };
   PANEL.forEach(([, , items]) => items.forEach(([type, key]) => {
-    if (type === 'sw') $('c-' + key).onclick = act(() => { sfx.click(); sim[key] = !sim[key]; });
+    if (type === 'sw') $('c-' + key).onclick = act(() => { sfx.click(); if (key === 'armOn' && sim.az) return addLog('АРМ не включить, пока не взведена АЗ.', 'warn', 'az'); sim[key] = !sim[key]; });
     if (type === 'btn') $('c-' + key).onclick = act(() => { sfx.click(); BUTTONS[key](); });
     if (type === 'sl') {
       const e = $('r-' + key);
@@ -1792,7 +1795,7 @@ function build() {
   document.querySelectorAll('.room-btn').forEach(b => { b.onclick = () => view.setRoom(b.dataset.room); });
   document.querySelectorAll('.tab-btn').forEach(b => { b.onclick = () => openTab(b.dataset.tab); });
   $('sel-scen').onchange = loadScenario;
-  $('sel-diff').onchange = () => { sim.diff = $('sel-diff').value; addLog(`Уровень: ${DIFF[sim.diff].name}.`); };
+  $('sel-diff').onchange = () => { wallet.sync(); sim.diff = $('sel-diff').value; wallet.bonus(); addLog(`Уровень: ${DIFF[sim.diff].name}.`); };
   $('btn-rst').onclick = $('btn-restart').onclick = loadScenario;
   $('btn-help').onclick = () => openModal('Справочник: проблемы и решения', Object.keys(HELP).map(k => `<details><summary>${HELP[k].t}</summary>${helpHTML(k)}</details>`).join(''));
   $('help-close').onclick = () => $('modal-help').classList.remove('show');

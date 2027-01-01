@@ -2131,7 +2131,7 @@ const HELP = {
   feedFault: { sev: 'crit', t: 'Отказ питательного насоса', why: 'Вода в барабан-сепараторы почти не поступает, уровень падает.', do: ['Снизить мощность до 1000 МВт или ниже.', 'Вкладка «ЗАЩИТЫ» → «Ремонт насосов».'] },
   blackout: { sev: 'crit', t: 'Обесточивание собственных нужд', why: 'Насосы остановились на минуту.', do: ['Вкладка «ЗАЩИТЫ» → включить дизель-генераторы.', 'Нажать АЗ-5 или резко снизить мощность.', 'Следить за паром и уровнем.'] },
   gpk: { sev: 'warn', t: 'Открыты клапаны ГПК', why: 'Давление было слишком высоким, пар сбрасывается в барботер. Закроются сами ниже 68.', do: ['Включить «Авто-давление» или открыть СРК / БРУ-К.', 'Проверить «Охл. барботера».'] },
-  arLimit: { sev: 'warn', t: 'АРМ дошёл до края хода стержней', why: 'Стержни АР у предела, автомат больше не может держать мощность сам.', do: ['Если АР меньше 1 м (вынуты) — извлеки немного РР (ползунок влево), когда ОЗР позволяет.', 'Если АР больше 6 м (погружены) — погрузи РР (ползунок вправо).', 'Или включи «Авто-подстройку РР».'] },
+  arLimit: { sev: 'warn', t: 'АРМ дошёл до края хода стержней', why: 'Стержни АР у предела, автомат больше не может держать мощность сам.', do: ['Если АР меньше 1 м (вынуты) — извлеки немного РР (ползунок влево), когда ОЗР позволяет.', 'Если АР больше 6 м (погружены) — погрузи РР (ползунок вправо).', 'Или включи «Авто-подстройку РР» (нужен «Умный АРМ» из прокачки).'] },
   syncFail: { sev: 'warn', t: 'Несинхронное включение', why: 'Выключатель ТГ замкнули, когда фазы не совпадали: удар тока.', do: ['Ждать, пока стрелка синхроноскопа войдёт в зелёный сектор сверху.', 'Можно поставить скорость 1× или нажать чуть раньше верхней точки.'] },
   noMoney: { sev: 'warn', t: 'Бюджет ушёл в минус', why: 'Блок без выдачи в сеть тратит деньги.', do: ['Разогнать турбину и включить генератор в сеть.'] }
 };
@@ -2203,8 +2203,8 @@ const HUB = (() => {
 
 const wallet = {
   last: 0,
-  bonus() { return HUB.BONUS[sim.diff] * (1 + 0.1 * HUB.level(REACTOR, 'eff')); },
-  attach() { sim.money = this.last = HUB.money; applyMods(); },
+  bonus() { sim.payK = Math.min(sim.payK || Infinity, HUB.BONUS[sim.diff]); return sim.payK * (1 + 0.1 * HUB.level(REACTOR, 'eff')); },
+  attach() { sim.money = this.last = HUB.money; this.bonus(); applyMods(); },
   sync() {
     let d = sim.money - this.last;
     if (d > 0) d *= this.bonus(); // бонус действует только на доход
@@ -2251,6 +2251,7 @@ function playCinema(kind) {
   document.body.classList.add('in-cinema');
   $('cine').className = 'on';
   $('cine-skip').textContent = 'Пропустить ⏭';
+  $('cine-skip').onclick = () => view.skip();
   $('cine-text').textContent = '';
   sfx.siren();
   view.explode(kind, {
@@ -2387,7 +2388,7 @@ function renderUI() {
   text('v-ft', `Т твэла: ${Math.round(s.fuelTemp)} °C`);
   text('v-press', `${s.pressure.toFixed(1)} кгс/см²`);
   text('v-lvl', `Уровень: ${Math.round(s.bsLevel)} мм`);
-  text('v-flow', `${rub(activePumps() * 8000)} т/ч`);
+  text('v-flow', `${rub(coolantFlow())} т/ч`);
   text('v-rad', `Фон: ${Math.round(s.radLevel)} мкР/ч`);
 
   ['rr', 'ar', 'usp'].forEach(id => {
@@ -2411,6 +2412,7 @@ function renderUI() {
   if (document.activeElement !== $('in-setp')) $('in-setp').value = s.armSetpoint;
   for (const [id, [key, cls]] of Object.entries(SWITCHES)) setSw(id, s[key], cls);
   setSw('btn-boron', s.boronActive, 'warn');
+  $('btn-rrcomp').lastElementChild.textContent = 'Авто-подстройка РР для АРМ' + (HUB.level(REACTOR, 'rrcomp') ? '' : s.diff === 'easy' ? ' (бесплатно только в обучении)' : ' 🔒 купи «Умный АРМ»');
   setSw('btn-tg7', s.tg7On, 'on'); setSw('btn-tg8', s.tg8On, 'on');
   setSw('btn-sync7', s.tg7Synced, 'on'); setSw('btn-sync8', s.tg8Synced, 'on');
   [...$('gcn-grid').children].forEach((b, i) => {
@@ -2647,7 +2649,9 @@ function initControls() {
   $('c-side').onclick = () => { view.cam.tPhi = 1.4; };
   $('sel-scen').onchange = loadScenario;
   $('sel-diff').onchange = () => {
+    wallet.sync();
     sim.diff = $('sel-diff').value;
+    wallet.bonus();
     sim.rrComp = DIFF[sim.diff].comp;
     // пересчитать запас реактивности, чтобы смена уровня не дала скачка
     const r = sim.reactivity;

@@ -166,6 +166,7 @@ function once(key, text, cls) { if (!S.warned[key]) { S.warned[key] = true; log(
 function step(dt) {
   if (S.over) return;
   const d = DIFF[$('diff').value];
+  S.trip.payK = Math.min(S.trip.payK || Infinity, HUB.BONUS[$('diff').value]);
   S.t += dt;
   if (!S.trip.waiting) S.trip.time += dt;
 
@@ -249,7 +250,7 @@ function arrive(d) {
   const onTime = tr.time <= plan;
   const precise = Math.abs(rest()) <= 15;
   const base = tr.len * tr.cars * 1.6;
-  const pay = Math.round(base * (onTime ? 1 : Math.max(0.4, plan / tr.time)) * (precise ? 1.2 : 1) * HUB.BONUS[$('diff').value] * (1 + 0.1 * lvl('eff')) * WEATHER[tr.weather].pay);
+  const pay = Math.round(base * (onTime ? 1 : Math.max(0.4, plan / tr.time)) * (precise ? 1.2 : 1) * tr.payK * (1 + 0.1 * lvl('eff')) * WEATHER[tr.weather].pay);
   store.add();
   HUB.money += pay;
   HUB.save();
@@ -939,13 +940,13 @@ $('b-sound').onclick = e => { const v = sfx.toggle(); e.target.textContent = v ?
 function restart() { $('over').classList.remove('show'); newGame(); view.reset(); render(); }
 $('b-reset').onclick = $('o-again').onclick = restart;
 $('o-menu').onclick = () => { if (HUB.exit) HUB.exit(); else restart(); };
-$('diff').onchange = () => log('Уровень: ' + DIFF[$('diff').value].name + '.');
+$('diff').onchange = () => { S.trip.payK = Math.min(S.trip.payK || Infinity, HUB.BONUS[$('diff').value]); log('Уровень: ' + DIFF[$('diff').value].name + '.'); };
 
 newGame();
 view.init();
 render();
 setInterval(() => {
-  for (let i = 0; i < speed * 2; i++) step(0.05);
+  if (!$('modal').classList.contains('show')) for (let i = 0; i < speed * 2; i++) step(0.05);
   render();
 }, 100);
 </script></body></html>

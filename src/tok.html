@@ -1303,8 +1303,8 @@ const HUB = (() => {
 
 const wallet = {
   last: 0,
-  bonus() { return HUB.BONUS[sim.diff] * (1 + 0.1 * HUB.level(REACTOR, 'eff')); },
-  attach() { sim.money = this.last = HUB.money; applyMods(); },
+  bonus() { sim.payK = Math.min(sim.payK || Infinity, HUB.BONUS[sim.diff]); return sim.payK * (1 + 0.1 * HUB.level(REACTOR, 'eff')); },
+  attach() { sim.money = this.last = HUB.money; this.bonus(); applyMods(); },
   sync() {
     let d = sim.money - this.last;
     if (d > 0) d *= this.bonus(); // бонус действует только на доход
@@ -1624,7 +1624,7 @@ function build() {
   document.querySelectorAll('.room-btn').forEach(b => { b.onclick = () => view.setRoom(b.dataset.room); });
   document.querySelectorAll('.tab-btn').forEach(b => { b.onclick = () => openTab(b.dataset.tab); });
   $('sel-scen').onchange = loadScenario;
-  $('sel-diff').onchange = () => { sim.diff = $('sel-diff').value; addLog(`Уровень: ${DIFF[sim.diff].name}.`); };
+  $('sel-diff').onchange = () => { wallet.sync(); sim.diff = $('sel-diff').value; wallet.bonus(); addLog(`Уровень: ${DIFF[sim.diff].name}.`); };
   $('btn-rst').onclick = $('btn-restart').onclick = loadScenario;
   $('btn-help').onclick = () => openModal('Справочник: проблемы и решения', Object.keys(HELP).map(k => `<details><summary>${HELP[k].t}</summary>${helpHTML(k)}</details>`).join(''));
   $('help-close').onclick = () => $('modal-help').classList.remove('show');

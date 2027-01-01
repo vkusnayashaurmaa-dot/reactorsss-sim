@@ -12,5 +12,5 @@ def embed(m):
     page = f'{head}<script>\n{common}</script>\n</body>{tail}'
     return json.dumps(page, ensure_ascii=False).replace('</', '<\\/')
 
-(root / 'index.html').write_text(re.sub(r'__(rbmk|vver|tok|loco)__', embed, menu), encoding='utf-8')
+(root / 'index.html').write_text(re.sub(r'__(rbmk|vver|tok|loco|newc)__', embed, menu), encoding='utf-8')
 print('index.html собран')

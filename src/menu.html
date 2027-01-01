@@ -69,6 +69,7 @@ iframe{flex:1;border:0;width:100%}
 <script type="application/json" id="src-vver">__vver__</script>
 <script type="application/json" id="src-tok">__tok__</script>
 <script type="application/json" id="src-loco">__loco__</script>
+<script type="application/json" id="src-newc">__newc__</script>
 <script>
 const UPGRADES = {
   rbmk: { title: 'РБМК-1000', list: [
@@ -98,6 +99,11 @@ UPGRADES.loco = { title: 'Паровоз', list: [
     ['stoker', 'Механический углеподатчик', 'Сам подкидывает уголь, когда топка пустеет', [90000]],
     ['inj', 'Мощный инжектор', 'Быстрее доливает воду и меньше роняет давление', [30000, 70000]],
     ['brakes', 'Воздушные тормоза', 'Тормозной путь короче', [45000, 100000]]] };
+UPGRADES.newc = { title: 'Ньюкомен', list: [
+    ['eff', 'Выгодный договор с шахтой', '+10% дохода за уровень', [35000, 90000, 200000]],
+    ['smeaton', 'Цилиндр Смитона', 'Точнее расточка: меньше расход пара, сильнее вакуум', [45000, 110000]],
+    ['pump', 'Широкий насос', '+15% воды за ход за уровень', [40000, 95000]],
+    ['potter', 'Верёвки Поттера', 'Коромысло само открывает и закрывает краны', [75000]]] };
 const REACTORS = [
   { id: 'steam', name: 'Паровые машины', c: '#f59e0b', price: 0, text: 'Целый раздел: поршневые машины, разные паровые турбины и котлы.', go: 'Открыть раздел ▶',
     svg: '<circle cx="62" cy="68" r="38" fill="none" stroke="#f59e0b" stroke-width="7"/><path d="M62 30V106M24 68H100M35 41L89 95M89 41L35 95" stroke="#8a6a2a" stroke-width="3"/><rect x="118" y="55" width="66" height="30" rx="6" fill="#6b7280"/><path d="M62 68L122 70" stroke="#dce6e2" stroke-width="5"/><g fill="#cbd5e1" opacity=".6"><circle cx="160" cy="38" r="12"/><circle cx="174" cy="24" r="9"/></g>' },
@@ -110,7 +116,7 @@ const REACTORS = [
 ];
 const STEAM = [
   ['Паровоз', 'Води поезд: топи котёл, следи за водой, буксуй, тормози у платформы и не взорвись.', 'loco'],
-  ['Паровая машина Ньюкомена', 'Атмосферная машина для откачки воды из шахт, 1712 год.'],
+  ['Паровая машина Ньюкомена', 'Атмосферная машина 1712 года: открывай краны пара и воды, откачивай шахту и не сломай коромысло.', 'newc'],
   ['Машина Уатта', 'Отдельный конденсатор и маховик: двигатель промышленной революции.'],
   ['Турбина Лаваля', 'Активная одноступенчатая турбина на огромных оборотах.'],
   ['Турбина Парсонса', 'Реактивная многоступенчатая: предок турбин на электростанциях.'],
@@ -119,7 +125,7 @@ const STEAM = [
 
 const rub = v => Math.round(v).toLocaleString('ru-RU');
 const $ = id => document.getElementById(id);
-const fresh = () => ({ mode: 'career', money: 100000, unlocked: {}, up: { rbmk: {}, vver: {}, tok: {}, loco: {} }, sandboxMoney: 1000000, admin: false, cheats: { noBoom: false, noFaults: false } });
+const fresh = () => ({ mode: 'career', money: 100000, unlocked: {}, up: { rbmk: {}, vver: {}, tok: {}, loco: {}, newc: {} }, sandboxMoney: 1000000, admin: false, cheats: { noBoom: false, noFaults: false } });
 let data = fresh();
 try { const s = JSON.parse(localStorage.getItem('reactor-save-v1')); if (s) data = Object.assign(fresh(), s); data.up = Object.assign(fresh().up, data.up); } catch (e) { /* без сохранения */ }
 
@@ -257,7 +263,7 @@ $('secret').addEventListener('input', e => {
 
 document.querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => { data.mode = b.dataset.mode; HUB.save(); render(); }; });
 $('steam-cards').innerHTML = STEAM.map(([n, t, id]) => `<button class="card" style="--c:#f59e0b" ${id ? `data-steam="${id}"` : 'disabled'}><b>${n}</b><span>${t}</span><span class="go">${id ? 'Играть ▶' : 'Скоро будет'}</span></button>`).join('');
-document.querySelectorAll('[data-steam]').forEach(b => { b.onclick = () => launch({ id: b.dataset.steam, name: 'Паровоз' }); });
+document.querySelectorAll('[data-steam]').forEach(b => { b.onclick = () => launch({ id: b.dataset.steam, name: b.querySelector('b').textContent }); });
 $('steam-back').onclick = () => { $('steam').classList.add('hide'); $('menu').classList.remove('hide'); };
 render();
 </script>

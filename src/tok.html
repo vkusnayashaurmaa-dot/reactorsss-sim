@@ -634,6 +634,7 @@ function stepPhysics(dt) {
   sim.histT += dt;
   if (sim.histT >= 1) {
     sim.histT = 0;
+    if (!sim.history.length) sim.history = Array(119).fill({ pf: sim.pf, T: sim.T, n: sim.n });
     sim.history.push({ pf: sim.pf, T: sim.T, n: sim.n });
     if (sim.history.length > 120) sim.history.shift();
   }
@@ -956,7 +957,14 @@ const view = (() => {
     g.fillStyle = '#cfe4ff';
     g.fillText(text, 256, 47);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
-    s.scale.set(7.4, 1.04, 1);
+    // подпись одного размера на любом расстоянии, ширина по тексту
+    const used = Math.min(512, g.measureText(text).width + 36);
+    s.material.map.repeat.set(used / 512, 1);
+    s.material.map.offset.set((1 - used / 512) / 2, 0);
+    s.material.map.minFilter = THREE.LinearFilter;
+    s.material.sizeAttenuation = false;
+    s.material.toneMapped = false;
+    s.scale.set(used * 0.00042, c.height * 0.00042, 1);
     s.position.set(x, y, z);
     scene.add(s);
     labels.push(s);
@@ -1070,7 +1078,17 @@ const view = (() => {
     label('ТУРБОГЕНЕРАТОР', 22, -3.6, 0);
   }
 
+  function labelButton(box) {
+    const b = document.createElement('button');
+    b.textContent = '🏷 Подписи';
+    b.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:5;font:inherit;font-size:.7rem;padding:5px 8px;border-radius:4px;border:1px solid #456;background:rgba(10,16,16,.85);color:#dde;cursor:pointer';
+    let on = true;
+    b.onclick = () => { on = !on; labels.forEach(l => { l.material.opacity = on ? 1 : 0; l.material.transparent = true; }); };
+    box.appendChild(b);
+  }
+
   function init() {
+    setTimeout(() => { const box = document.getElementById('three-wrap'); if (box) labelButton(box); }, 0);
     wrap = document.getElementById('three-wrap');
     const w = wrap.clientWidth || 600, h = wrap.clientHeight || 460;
     try { renderer = new THREE.WebGLRenderer({ antialias: true }); }

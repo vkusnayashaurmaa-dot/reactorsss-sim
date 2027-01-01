@@ -7,6 +7,9 @@ menu = (root / 'src/menu.html').read_text(encoding='utf-8')
 
 def embed(m):
     page = (root / f'src/{m.group(1)}.html').read_text(encoding='utf-8')
+    common = (root / 'src/common.js').read_text(encoding='utf-8')
+    head, tail = page.rsplit('</body>', 1)
+    page = f'{head}<script>\n{common}</script>\n</body>{tail}'
     return json.dumps(page, ensure_ascii=False).replace('</', '<\\/')
 
 (root / 'index.html').write_text(re.sub(r'__(rbmk|vver|tok|loco)__', embed, menu), encoding='utf-8')
